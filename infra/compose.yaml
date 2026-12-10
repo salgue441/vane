@@ -114,7 +114,38 @@ services:
         aws --endpoint-url http://object-store:8333 s3api head-bucket --bucket "$$VANE_S3_BUCKET"
         || aws --endpoint-url http://object-store:8333 s3api create-bucket --bucket "$$VANE_S3_BUCKET"
 
+  debezium-server:
+    image: quay.io/debezium/server:3.7.1.Final
+    profiles: [core]
+    restart: unless-stopped
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS_APPEND: -Xms128m -Xmx512m
+      DEBEZIUM_SOURCE_DATABASE_USER: debezium
+      DEBEZIUM_SOURCE_DATABASE_PASSWORD: ${VANE_DEBEZIUM_PASSWORD:?set in .env}
+      DEBEZIUM_SOURCE_DATABASE_DBNAME: ${VANE_PG_DB:?set in .env}
+    volumes:
+      - ./debezium/application.properties:/debezium/config/application.properties:ro
+      - debezium-data:/debezium/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /q/health/ready HTTP/1.0\r\n\r\n' >&3 &&
+          grep -q '"status": *"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
 volumes:
   pgdata:
   redpanda-data:
   s3-data:
+  debezium-data:
