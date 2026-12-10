@@ -28,5 +28,5 @@ def test_every_call_starts_a_new_pass() -> None:
 
 
 def test_missing_table_is_reported_with_its_path(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError, match="formula_one_lap.csv"):
+    with pytest.raises(FileNotFoundError, match=r"formula_one_lap\.csv"):
         next(CsvDumpReader(tmp_path).rows(SourceTable.LAP))
