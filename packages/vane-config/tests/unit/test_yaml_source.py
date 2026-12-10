@@ -14,7 +14,7 @@ def test_reads_a_mapping(tmp_path: Path) -> None:
 
 
 def test_missing_file_is_a_source_error(tmp_path: Path) -> None:
-    with pytest.raises(SourceError, match="settings.yaml"):
+    with pytest.raises(SourceError, match=r"settings\.yaml"):
         YamlFileSource(tmp_path / "settings.yaml").read()
 
 
