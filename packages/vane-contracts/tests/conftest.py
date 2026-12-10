@@ -32,6 +32,15 @@ _PAYLOADS: dict[str, Payload] = {
         "country": "UK",
         "country_code": "GB",
     },
+    "drivers": {
+        "reference": "hamilton",
+        "forename": "Lewis",
+        "surname": "Hamilton",
+        "abbreviation": "HAM",
+        "nationality": "British",
+        "permanent_number": 44,
+        "date_of_birth": "1985-01-07",
+    },
 }
 
 
