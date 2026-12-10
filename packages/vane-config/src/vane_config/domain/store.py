@@ -2,7 +2,7 @@
 
 import logging
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from pydantic import ValidationError
 
@@ -12,6 +12,8 @@ from vane_config.domain.settings import Settings
 from vane_config.ports.source import SettingsSource
 
 logger = logging.getLogger(__name__)
+
+type Subscriber[T: Settings] = Callable[[T, T], None]
 
 
 class SettingsStore[T: Settings]:
@@ -34,6 +36,7 @@ class SettingsStore[T: Settings]:
         self._source = source
         self._lock = threading.Lock()
         self._rejections = 0
+        self._subscribers: list[Subscriber[T]] = []
         try:
             self._current = self._load()
         except (SourceError, ValidationError) as error:
@@ -62,7 +65,28 @@ class SettingsStore[T: Settings]:
                 return Unchanged()
             self._current = candidate
         logger.info("settings reloaded")
+        self._notify(previous, candidate)
         return Applied(previous=previous, current=candidate)
+
+    def subscribe(self, subscriber: Subscriber[T]) -> Callable[[], None]:
+        """Call ``subscriber(previous, current)`` after each applied reload.
+
+        Returns a function that removes the subscription.
+        """
+        self._subscribers.append(subscriber)
+
+        def unsubscribe() -> None:
+            if subscriber in self._subscribers:
+                self._subscribers.remove(subscriber)
+
+        return unsubscribe
+
+    def _notify(self, previous: T, current: T) -> None:
+        for subscriber in list(self._subscribers):
+            try:
+                subscriber(previous, current)
+            except Exception:
+                logger.exception("settings subscriber failed")
 
     def _load(self) -> T:
         raw = self._source.read()
