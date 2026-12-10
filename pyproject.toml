@@ -44,6 +44,9 @@ ignore = ["D203", "D213", "D104", "D105", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "D", "PLR2004", "ANN401"]
+# Integration tests drive the docker CLI with fixed argument lists and insert
+# synthetic constants; neither involves untrusted input.
+"tests/integration/**" = ["S603", "S607", "S608"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -56,11 +59,12 @@ strict = true
 python_version = "3.13"
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["packages/*/src", "packages/*/tests"]
+files = ["packages/*/src", "packages/*/tests", "tests"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
-testpaths = ["packages"]
+testpaths = ["packages", "tests"]
+pythonpath = ["."]
 xfail_strict = true
 markers = [
   "integration: touches the filesystem, signals or external services",
