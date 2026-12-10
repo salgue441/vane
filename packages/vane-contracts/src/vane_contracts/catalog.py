@@ -6,6 +6,7 @@ from vane_contracts.streams.drivers import DriverV1
 from vane_contracts.streams.laps import LapV1
 from vane_contracts.streams.pit_stops import PitStopV1
 from vane_contracts.streams.reference_driver_standings import DriverStandingV1
+from vane_contracts.streams.reference_team_standings import TeamStandingV1
 from vane_contracts.streams.rounds import RoundV1
 from vane_contracts.streams.seasons import SeasonV1
 from vane_contracts.streams.session_entries import SessionEntryV1
@@ -31,4 +32,5 @@ def default_registry() -> ContractRegistry:
     registry.register("session_entries", 1, SessionEntryV1)
     registry.register("pit_stops", 1, PitStopV1)
     registry.register("reference_driver_standings", 1, DriverStandingV1)
+    registry.register("reference_team_standings", 1, TeamStandingV1)
     return registry
