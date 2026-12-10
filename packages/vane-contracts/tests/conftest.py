@@ -87,6 +87,13 @@ _PAYLOADS: dict[str, Payload] = {
         "lap_time_ms": 91_234,
         "is_deleted": False,
     },
+    "pit_stops": {
+        "session_entry_id": "22222222-2222-4222-8222-222222222222",
+        "lap_number": 18,
+        "stop_number": 1,
+        "duration_ms": 22_500,
+        "local_time": "14:32:10",
+    },
 }
 
 
