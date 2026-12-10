@@ -1,7 +1,7 @@
 import dataclasses
 
 from vane_replayer.domain.rows import ROW_TYPES
-from vane_replayer.domain.tables import TABLE_COLUMNS, Table
+from vane_replayer.domain.tables import TABLE_COLUMNS, Table, updatable_columns
 
 
 def test_every_table_has_a_row_type_and_a_column_allow_list() -> None:
@@ -20,8 +20,6 @@ def test_every_table_starts_with_the_common_key_columns() -> None:
 
 
 def test_conflict_target_is_never_updated() -> None:
-    from vane_replayer.domain.tables import updatable_columns
-
     for table, columns in TABLE_COLUMNS.items():
         assert "id" not in updatable_columns(table)
         assert set(updatable_columns(table)) == set(columns) - {"id"}
