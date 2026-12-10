@@ -80,6 +80,13 @@ _PAYLOADS: dict[str, Payload] = {
         "fastest_lap_rank": 3,
         "is_final": True,
     },
+    "laps": {
+        "session_entry_id": "22222222-2222-4222-8222-222222222222",
+        "lap_number": 12,
+        "position": 3,
+        "lap_time_ms": 91_234,
+        "is_deleted": False,
+    },
 }
 
 

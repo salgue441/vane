@@ -6,14 +6,12 @@ from vane_contracts.domain.result import Violation, ViolationReason
 
 VALID_LAP: dict[str, object] = {
     "id": "11111111-1111-4111-8111-111111111111",
-    "session_id": "22222222-2222-4222-8222-222222222222",
-    "driver_id": "33333333-3333-4333-8333-333333333333",
+    "source_ref": "src-1",
+    "session_entry_id": "22222222-2222-4222-8222-222222222222",
     "lap_number": 12,
-    "lap_time_ms": 91_234,
-    "sector1_ms": 30_000,
-    "sector2_ms": 31_000,
-    "sector3_ms": 30_234,
     "position": 3,
+    "lap_time_ms": 91_234,
+    "is_deleted": False,
     "created_at": "2026-12-10T10:00:00Z",
     "updated_at": "2026-12-10T10:00:01+00:00",
 }

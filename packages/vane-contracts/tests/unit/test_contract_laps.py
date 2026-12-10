@@ -1,4 +1,4 @@
-from copy import deepcopy
+from collections.abc import Callable
 
 import pytest
 
@@ -6,29 +6,23 @@ from vane_contracts.catalog import default_registry
 from vane_contracts.domain.result import Valid, Violation, ViolationReason
 from vane_contracts.streams.laps import LapV1
 
-VALID_LAP: dict[str, object] = {
-    "id": "11111111-1111-4111-8111-111111111111",
-    "session_id": "22222222-2222-4222-8222-222222222222",
-    "driver_id": "33333333-3333-4333-8333-333333333333",
-    "lap_number": 12,
-    "lap_time_ms": 91_234,
-    "sector1_ms": 30_000,
-    "sector2_ms": 31_000,
-    "sector3_ms": 30_234,
-    "position": 3,
-    "created_at": "2026-12-10T10:00:00Z",
-    "updated_at": "2026-12-10T10:00:01+00:00",
-}
+type Payload = dict[str, object]
+type Build = Callable[..., Payload]
+type Validate = Callable[[str, Payload], Valid | Violation]
+
+NULLABLE = ["position", "lap_time_ms"]
 
 
-def _lap(**overrides: object) -> dict[str, object]:
-    return {**deepcopy(VALID_LAP), **overrides}
+def _violation(validate: Validate, payload: Payload) -> Violation:
+    result = validate("laps", payload)
+    assert isinstance(result, Violation)
+    return result
 
 
-def test_default_registry_serves_laps_v1() -> None:
+def test_default_registry_serves_laps_v1(make_payload: Build) -> None:
     registry = default_registry()
 
-    result = registry.validate("laps", VALID_LAP)
+    result = registry.validate("laps", make_payload("laps"))
 
     assert registry.latest("laps") == 1
     assert isinstance(result, Valid)
@@ -36,45 +30,59 @@ def test_default_registry_serves_laps_v1() -> None:
     assert result.record.lap_time_ms == 91_234
 
 
-def test_optional_fields_may_be_null() -> None:
-    payload = _lap(sector1_ms=None, sector2_ms=None, sector3_ms=None, position=None)
+def test_laps_are_keyed_by_session_entry(make_payload: Build, validate: Validate) -> None:
+    payload = make_payload("laps")
+    del payload["session_entry_id"]
 
-    assert isinstance(default_registry().validate("laps", payload), Valid)
-
-
-def test_missing_required_field_is_a_violation() -> None:
-    payload = _lap()
-    del payload["lap_time_ms"]
-
-    result = default_registry().validate("laps", payload)
-
-    assert isinstance(result, Violation)
-    assert result.reason is ViolationReason.MISSING_FIELD
+    assert _violation(validate, payload).reason is ViolationReason.MISSING_FIELD
 
 
-def test_naive_datetime_is_rejected() -> None:
-    result = default_registry().validate("laps", _lap(created_at="2026-12-10T10:00:00"))
+@pytest.mark.parametrize("column", ["sector1_ms", "sector2_ms", "sector3_ms", "session_id"])
+def test_retired_columns_are_unknown(make_payload: Build, validate: Validate, column: str) -> None:
+    result = _violation(validate, make_payload("laps", **{column: 1}))
 
-    assert isinstance(result, Violation)
+    assert result.reason is ViolationReason.UNKNOWN_FIELD
+
+
+@pytest.mark.parametrize("column", NULLABLE)
+def test_nullable_columns_accept_null(make_payload: Build, validate: Validate, column: str) -> None:
+    assert isinstance(validate("laps", make_payload("laps", **{column: None})), Valid)
+
+
+@pytest.mark.parametrize("column", NULLABLE)
+def test_missing_nullable_column_is_a_violation(
+    make_payload: Build, validate: Validate, column: str
+) -> None:
+    payload = make_payload("laps")
+    del payload[column]
+
+    assert _violation(validate, payload).reason is ViolationReason.MISSING_FIELD
+
+
+def test_naive_datetime_is_rejected(make_payload: Build, validate: Validate) -> None:
+    result = _violation(validate, make_payload("laps", created_at="2026-12-10T10:00:00"))
+
     assert result.reason is ViolationReason.INVALID_VALUE
     assert "created_at" in result.detail
 
 
 @pytest.mark.parametrize("lap_time", [0, -1])
-def test_non_positive_lap_time_is_rejected(lap_time: int) -> None:
-    result = default_registry().validate("laps", _lap(lap_time_ms=lap_time))
+def test_non_positive_lap_time_is_rejected(
+    make_payload: Build, validate: Validate, lap_time: int
+) -> None:
+    result = _violation(validate, make_payload("laps", lap_time_ms=lap_time))
 
-    assert isinstance(result, Violation)
     assert result.reason is ViolationReason.INVALID_VALUE
     assert "lap_time_ms" in result.detail
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("lap_number", 0), ("position", 0), ("sector2_ms", 0), ("id", "not-a-uuid")],
+    [("lap_number", 0), ("position", 0), ("id", "not-a-uuid"), ("is_deleted", None)],
 )
-def test_out_of_range_values_are_rejected(field: str, value: object) -> None:
-    result = default_registry().validate("laps", _lap(**{field: value}))
+def test_out_of_range_values_are_rejected(
+    make_payload: Build, validate: Validate, field: str, value: object
+) -> None:
+    result = _violation(validate, make_payload("laps", **{field: value}))
 
-    assert isinstance(result, Violation)
     assert result.reason is ViolationReason.INVALID_VALUE
