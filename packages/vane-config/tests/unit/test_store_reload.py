@@ -84,3 +84,15 @@ def test_store_recovers_after_a_rejection() -> None:
 
     assert isinstance(store.reload(), Applied)
     assert store.current().interval_seconds == 7
+
+
+def test_rejection_reason_does_not_echo_the_offending_value() -> None:
+    source = StubSource({"interval_seconds": 60})
+    store = make_store(source)
+    source.replace({"interval_seconds": "s3cr3t-pasted-by-mistake"})
+
+    outcome = store.reload()
+
+    assert isinstance(outcome, Rejected)
+    assert "interval_seconds" in outcome.reason
+    assert "s3cr3t" not in outcome.reason
