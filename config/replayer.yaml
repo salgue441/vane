@@ -1,0 +1,6 @@
+# Replayer settings. Reloaded on file change or SIGHUP, except live_season,
+# which is read once at start-up.
+live_season: 2024        # first season replayed live; earlier seasons are backfilled
+speed: 600.0             # simulated seconds per wall-clock second
+max_idle_seconds: 5.0    # cap on the wall-clock wait between two events
+batch_size: 1000         # rows per bulk upsert during backfill
