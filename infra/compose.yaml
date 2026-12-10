@@ -1,0 +1,41 @@
+# Vane core stack. Run through `make up`; every credential and port comes from
+# the environment (see .env.example). Ports are published on loopback only.
+name: vane
+
+services:
+  postgres:
+    image: postgres:17
+    profiles: [core]
+    restart: unless-stopped
+    mem_limit: 768m
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=4
+      - -c
+      - max_replication_slots=4
+      - -c
+      - max_slot_wal_keep_size=2GB
+      - -c
+      - shared_buffers=128MB
+    environment:
+      POSTGRES_USER: ${VANE_PG_USER:?set in .env}
+      POSTGRES_PASSWORD: ${VANE_PG_PASSWORD:?set in .env}
+      POSTGRES_DB: ${VANE_PG_DB:?set in .env}
+      VANE_DEBEZIUM_PASSWORD: ${VANE_DEBEZIUM_PASSWORD:?set in .env}
+    ports:
+      - "127.0.0.1:${VANE_PG_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  pgdata:
