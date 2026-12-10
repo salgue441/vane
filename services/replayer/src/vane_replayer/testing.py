@@ -1,17 +1,24 @@
 """Builders and test doubles for code that depends on the replayer's ports."""
 
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from decimal import Decimal
+from uuid import UUID
 
+from vane_replayer.domain.events import Scalar
 from vane_replayer.domain.ids import derive_id
+from vane_replayer.domain.progress import Progress
 from vane_replayer.domain.rows import (
     EntryStatus,
     LapRow,
     PitStopRow,
+    Row,
     SessionEntryRow,
     SessionRow,
     SessionStatus,
     SessionType,
 )
+from vane_replayer.domain.tables import Table
 
 
 def make_session(
@@ -79,3 +86,81 @@ def make_pit_stop(entry: SessionEntryRow, stop_number: int, lap_number: int | No
         duration_ms=22_000,
         local_time="15:00:00",
     )
+
+
+class FakeStore:
+    """An in-memory operational store that logs every write."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.rows: dict[tuple[Table, UUID], Row] = {}
+        self.log: list[tuple[str, Table, UUID]] = []
+        self.batch_sizes: list[int] = []
+
+    def upsert(self, table: Table, rows: Sequence[Row]) -> None:
+        """Insert or overwrite rows by id."""
+        self.batch_sizes.append(len(rows))
+        for row in rows:
+            self.rows[(table, row.id)] = row
+            self.log.append(("upsert", table, row.id))
+
+    def update(self, table: Table, row_id: UUID, changes: Mapping[str, Scalar]) -> None:
+        """Change columns of an existing row."""
+        self.rows[(table, row_id)] = replace(self.rows[(table, row_id)], **changes)
+        self.log.append(("update", table, row_id))
+
+    def table(self, table: Table) -> list[Row]:
+        """Return the rows of one table."""
+        return [row for (name, _), row in self.rows.items() if name is table]
+
+    def writes(self, kind: str, table: Table) -> int:
+        """Count logged writes of one kind to one table."""
+        return sum(1 for entry in self.log if entry[:2] == (kind, table))
+
+
+class MemoryProgress:
+    """A progress store that keeps the position in memory."""
+
+    def __init__(self) -> None:
+        """Start with no saved position."""
+        self.position: Progress | None = None
+
+    def load(self) -> Progress | None:
+        """Return the saved position."""
+        return self.position
+
+    def save(self, progress: Progress) -> None:
+        """Replace the saved position."""
+        self.position = progress
+
+
+class ReplayInterrupted(Exception):  # noqa: N818 - a signal, not an error condition
+    """Raised by ``RecordingSleeper`` to simulate a crash."""
+
+
+class RecordingSleeper:
+    """A sleeper that records waits instead of waiting."""
+
+    def __init__(self, crash_after: int | None = None) -> None:
+        """Record waits; raise ``ReplayInterrupted`` on the call after ``crash_after``."""
+        self.waits: list[float] = []
+        self._crash_after = crash_after
+
+    def sleep(self, seconds: float) -> None:
+        """Record a wait."""
+        if self._crash_after is not None and len(self.waits) >= self._crash_after:
+            raise ReplayInterrupted
+        self.waits.append(seconds)
+
+
+class StepClock:
+    """A clock that advances one second per reading."""
+
+    def __init__(self) -> None:
+        """Start at zero."""
+        self._now = 0.0
+
+    def monotonic(self) -> float:
+        """Return the current reading, then advance."""
+        self._now += 1.0
+        return self._now
