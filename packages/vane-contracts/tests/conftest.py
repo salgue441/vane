@@ -1,0 +1,62 @@
+"""Shared fixtures: valid JSON-typed payloads for every stream."""
+
+from collections.abc import Callable
+from copy import deepcopy
+
+import pytest
+
+from vane_contracts.catalog import default_registry
+from vane_contracts.domain.result import Valid, Violation
+
+type Payload = dict[str, object]
+type PayloadBuilder = Callable[..., Payload]
+type Validator = Callable[[str, Payload], Valid | Violation]
+
+_UUID_A = "11111111-1111-4111-8111-111111111111"
+_UUID_B = "22222222-2222-4222-8222-222222222222"
+_UUID_C = "33333333-3333-4333-8333-333333333333"
+_UUID_D = "44444444-4444-4444-8444-444444444444"
+
+_COMMON: Payload = {
+    "id": _UUID_A,
+    "source_ref": "src-1",
+    "created_at": "2026-12-10T10:00:00Z",
+    "updated_at": "2026-12-10T10:00:01+00:00",
+}
+
+_PAYLOADS: dict[str, Payload] = {
+    "circuits": {
+        "reference": "silverstone",
+        "name": "Silverstone Circuit",
+        "locality": "Silverstone",
+        "country": "UK",
+        "country_code": "GB",
+    },
+}
+
+
+@pytest.fixture(scope="session")
+def stream_names() -> tuple[str, ...]:
+    """Names of every stream that has a sample payload."""
+    return tuple(_PAYLOADS)
+
+
+@pytest.fixture(scope="session")
+def make_payload() -> PayloadBuilder:
+    """Build a fresh valid payload for a stream, with field overrides."""
+
+    def build(stream: str, **overrides: object) -> Payload:
+        return {**deepcopy(_COMMON), **deepcopy(_PAYLOADS[stream]), **overrides}
+
+    return build
+
+
+@pytest.fixture(scope="session")
+def validate() -> Validator:
+    """Validate a payload against the default registry."""
+    registry = default_registry()
+
+    def run(stream: str, payload: Payload) -> Valid | Violation:
+        return registry.validate(stream, payload)
+
+    return run
