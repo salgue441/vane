@@ -1,0 +1,29 @@
+# Release workflow: verifies, builds and publishes a GitHub Release for v* tags.
+# Container image publishing joins this workflow when services exist.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+      - run: uv sync --all-packages --frozen
+      - run: make check
+      - run: uv build --all-packages
+      - uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: dist/*
