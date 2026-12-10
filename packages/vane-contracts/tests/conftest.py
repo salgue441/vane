@@ -41,6 +41,11 @@ _PAYLOADS: dict[str, Payload] = {
         "permanent_number": 44,
         "date_of_birth": "1985-01-07",
     },
+    "teams": {
+        "reference": "mclaren",
+        "name": "McLaren",
+        "nationality": "British",
+    },
 }
 
 
