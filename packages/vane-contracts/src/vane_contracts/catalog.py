@@ -4,6 +4,7 @@ from vane_contracts.domain.registry import ContractRegistry
 from vane_contracts.streams.circuits import CircuitV1
 from vane_contracts.streams.drivers import DriverV1
 from vane_contracts.streams.laps import LapV1
+from vane_contracts.streams.seasons import SeasonV1
 from vane_contracts.streams.teams import TeamV1
 
 
@@ -19,4 +20,5 @@ def default_registry() -> ContractRegistry:
     registry.register("drivers", 1, DriverV1)
     registry.register("laps", 1, LapV1)
     registry.register("teams", 1, TeamV1)
+    registry.register("seasons", 1, SeasonV1)
     return registry
