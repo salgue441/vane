@@ -37,5 +37,37 @@ services:
       retries: 30
       start_period: 5s
 
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    profiles: [core]
+    restart: unless-stopped
+    mem_limit: 1g
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --memory
+      - 640M
+      - --reserve-memory
+      - 0M
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:${VANE_KAFKA_PORT:-59092}
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://127.0.0.1:${VANE_KAFKA_PORT:-59092}
+    ports:
+      - "127.0.0.1:${VANE_KAFKA_PORT:-59092}:${VANE_KAFKA_PORT:-59092}"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
+
 volumes:
   pgdata:
+  redpanda-data:
