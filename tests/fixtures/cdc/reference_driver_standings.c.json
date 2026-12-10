@@ -1,0 +1,44 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000019"
+  },
+  "topic": "vane.f1.reference_driver_standings",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "driver_id": "00000000-0000-0000-0000-000000000013",
+      "id": "00000000-0000-0000-0000-000000000019",
+      "points": "25.00",
+      "position": 1,
+      "round_id": "00000000-0000-0000-0000-000000000014",
+      "season_id": "00000000-0000-0000-0000-000000000010",
+      "source_ref": "reference_driver_standings-25",
+      "updated_at": "2026-01-01T00:00:00.000000Z",
+      "wins": 1
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27345984,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27345984\",\"27345984\"]",
+      "snapshot": "false",
+      "table": "reference_driver_standings",
+      "ts_ms": 1796945563715,
+      "ts_ns": 1796945563715738000,
+      "ts_us": 1796945563715738,
+      "txId": 808,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564110,
+    "ts_ns": 1796945564110554473,
+    "ts_us": 1796945564110554
+  }
+}

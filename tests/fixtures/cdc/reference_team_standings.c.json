@@ -1,0 +1,44 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-00000000001a"
+  },
+  "topic": "vane.f1.reference_team_standings",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-00000000001a",
+      "points": "40.50",
+      "position": null,
+      "round_id": "00000000-0000-0000-0000-000000000014",
+      "season_id": "00000000-0000-0000-0000-000000000010",
+      "source_ref": "reference_team_standings-26",
+      "team_id": "00000000-0000-0000-0000-000000000012",
+      "updated_at": "2026-01-01T00:00:00.000000Z",
+      "wins": 0
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27346736,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27346736\",\"27346736\"]",
+      "snapshot": "false",
+      "table": "reference_team_standings",
+      "ts_ms": 1796945563717,
+      "ts_ns": 1796945563717031000,
+      "ts_us": 1796945563717031,
+      "txId": 809,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564112,
+    "ts_ns": 1796945564112205057,
+    "ts_us": 1796945564112205
+  }
+}

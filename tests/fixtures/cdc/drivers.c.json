@@ -1,0 +1,45 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000013"
+  },
+  "topic": "vane.f1.drivers",
+  "value": {
+    "after": {
+      "abbreviation": "TST",
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "date_of_birth": 5551,
+      "forename": "Ada",
+      "id": "00000000-0000-0000-0000-000000000013",
+      "nationality": "Utopian",
+      "permanent_number": 7,
+      "reference": "ada_tester",
+      "source_ref": "drivers-19",
+      "surname": "Tester",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27341904,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27341904\",\"27341904\"]",
+      "snapshot": "false",
+      "table": "drivers",
+      "ts_ms": 1796945563707,
+      "ts_ns": 1796945563707476000,
+      "ts_us": 1796945563707476,
+      "txId": 802,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564094,
+    "ts_ns": 1796945564094124677,
+    "ts_us": 1796945564094124
+  }
+}

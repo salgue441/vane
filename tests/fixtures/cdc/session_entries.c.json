@@ -1,0 +1,51 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000016"
+  },
+  "topic": "vane.f1.session_entries",
+  "value": {
+    "after": {
+      "car_number": 7,
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "driver_id": "00000000-0000-0000-0000-000000000013",
+      "fastest_lap_rank": null,
+      "grid": 3,
+      "id": "00000000-0000-0000-0000-000000000016",
+      "is_classified": true,
+      "is_final": false,
+      "laps_completed": null,
+      "points": "12.50",
+      "position": null,
+      "session_id": "00000000-0000-0000-0000-000000000015",
+      "source_ref": "session_entries-22",
+      "status": "finished",
+      "team_id": "00000000-0000-0000-0000-000000000012",
+      "time_ms": 5400123,
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27343688,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27343688\",\"27343688\"]",
+      "snapshot": "false",
+      "table": "session_entries",
+      "ts_ms": 1796945563711,
+      "ts_ns": 1796945563711874000,
+      "ts_us": 1796945563711874,
+      "txId": 805,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564103,
+    "ts_ns": 1796945564103243771,
+    "ts_us": 1796945564103243
+  }
+}

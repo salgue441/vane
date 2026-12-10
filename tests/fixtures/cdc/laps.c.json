@@ -1,0 +1,43 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000017"
+  },
+  "topic": "vane.f1.laps",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-000000000017",
+      "is_deleted": false,
+      "lap_number": 12,
+      "lap_time_ms": 91234,
+      "position": null,
+      "session_entry_id": "00000000-0000-0000-0000-000000000016",
+      "source_ref": "laps-23",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27344456,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27344456\",\"27344456\"]",
+      "snapshot": "false",
+      "table": "laps",
+      "ts_ms": 1796945563713,
+      "ts_ns": 1796945563713202000,
+      "ts_us": 1796945563713202,
+      "txId": 806,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564105,
+    "ts_ns": 1796945564105687720,
+    "ts_us": 1796945564105687
+  }
+}

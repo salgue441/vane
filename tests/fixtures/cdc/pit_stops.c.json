@@ -1,0 +1,43 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000018"
+  },
+  "topic": "vane.f1.pit_stops",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "duration_ms": 22340,
+      "id": "00000000-0000-0000-0000-000000000018",
+      "lap_number": 20,
+      "local_time": "14:31:07",
+      "session_entry_id": "00000000-0000-0000-0000-000000000016",
+      "source_ref": "pit_stops-24",
+      "stop_number": 1,
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27345224,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27345224\",\"27345224\"]",
+      "snapshot": "false",
+      "table": "pit_stops",
+      "ts_ms": 1796945563714,
+      "ts_ns": 1796945563714459000,
+      "ts_us": 1796945563714459,
+      "txId": 807,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564108,
+    "ts_ns": 1796945564108104575,
+    "ts_us": 1796945564108104
+  }
+}

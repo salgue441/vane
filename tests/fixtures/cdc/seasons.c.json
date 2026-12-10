@@ -1,0 +1,39 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000010"
+  },
+  "topic": "vane.f1.seasons",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-000000000010",
+      "source_ref": "seasons-16",
+      "updated_at": "2026-01-01T00:00:00.000000Z",
+      "year": 2031
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27340352,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"26915304\",\"27340352\"]",
+      "snapshot": "false",
+      "table": "seasons",
+      "ts_ms": 1796945563068,
+      "ts_ns": 1796945563068087000,
+      "ts_us": 1796945563068087,
+      "txId": 799,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564086,
+    "ts_ns": 1796945564086261378,
+    "ts_us": 1796945564086261
+  }
+}

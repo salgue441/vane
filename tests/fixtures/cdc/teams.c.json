@@ -1,0 +1,41 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000012"
+  },
+  "topic": "vane.f1.teams",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-000000000012",
+      "name": "Team X",
+      "nationality": "Utopian",
+      "reference": "team_x",
+      "source_ref": "teams-18",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27341392,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27341392\",\"27341392\"]",
+      "snapshot": "false",
+      "table": "teams",
+      "ts_ms": 1796945563705,
+      "ts_ns": 1796945563705581000,
+      "ts_us": 1796945563705581,
+      "txId": 801,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564090,
+    "ts_ns": 1796945564090408738,
+    "ts_us": 1796945564090408
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000015"
+  },
+  "topic": "vane.f1.sessions",
+  "value": {
+    "after": {
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-000000000015",
+      "number": 1,
+      "round_id": "00000000-0000-0000-0000-000000000014",
+      "scheduled_laps": 57,
+      "source_ref": "sessions-21",
+      "starts_at": "2031-03-16T13:00:00.000000Z",
+      "status": "scheduled",
+      "type": "R",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27343096,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27343096\",\"27343096\"]",
+      "snapshot": "false",
+      "table": "sessions",
+      "ts_ms": 1796945563710,
+      "ts_ns": 1796945563710449000,
+      "ts_us": 1796945563710449,
+      "txId": 804,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564100,
+    "ts_ns": 1796945564100090570,
+    "ts_us": 1796945564100090
+  }
+}

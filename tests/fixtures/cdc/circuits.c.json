@@ -1,0 +1,43 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-000000000011"
+  },
+  "topic": "vane.f1.circuits",
+  "value": {
+    "after": {
+      "country": null,
+      "country_code": null,
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-000000000011",
+      "locality": null,
+      "name": "Ring Two",
+      "reference": "ring_two",
+      "source_ref": "circuits-17",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27341064,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27341008\",\"27341064\"]",
+      "snapshot": "false",
+      "table": "circuits",
+      "ts_ms": 1796945563702,
+      "ts_ns": 1796945563702101000,
+      "ts_us": 1796945563702101,
+      "txId": 800,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945564087,
+    "ts_ns": 1796945564087094785,
+    "ts_us": 1796945564087094
+  }
+}

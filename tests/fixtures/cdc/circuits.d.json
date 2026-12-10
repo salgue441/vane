@@ -1,0 +1,43 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-0000000000c1"
+  },
+  "topic": "vane.f1.circuits",
+  "value": {
+    "after": null,
+    "before": {
+      "country": "Utopia",
+      "country_code": "UT",
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-0000000000c1",
+      "locality": "Testville",
+      "name": "Test Ring GP",
+      "reference": "test_ring",
+      "source_ref": "circuit-1",
+      "updated_at": "2026-12-10T23:31:42.793330Z"
+    },
+    "op": "d",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 26915104,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"26915104\",\"26915104\"]",
+      "snapshot": "false",
+      "table": "circuits",
+      "ts_ms": 1796945502795,
+      "ts_ns": 1796945502795437000,
+      "ts_us": 1796945502795437,
+      "txId": 784,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796945502845,
+    "ts_ns": 1796945502845337065,
+    "ts_us": 1796945502845337
+  }
+}
