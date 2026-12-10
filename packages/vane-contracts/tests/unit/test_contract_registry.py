@@ -147,3 +147,13 @@ def test_deeply_nested_payload_is_a_violation(registry: ContractRegistry) -> Non
 
     assert isinstance(result, Violation)
     assert result.reason is ViolationReason.INVALID_VALUE
+
+
+def test_streams_lists_every_registered_stream(registry: ContractRegistry) -> None:
+    registry.register("other", 1, ItemV1)
+
+    assert registry.streams() == frozenset({"items", "other"})
+
+
+def test_streams_of_an_empty_registry_is_empty() -> None:
+    assert ContractRegistry().streams() == frozenset()

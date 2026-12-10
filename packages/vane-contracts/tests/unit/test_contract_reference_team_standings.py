@@ -2,9 +2,9 @@ from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
-from vane_contracts.streams.reference_team_standings import TeamStandingV1
 
 from vane_contracts.domain.result import Valid, Violation, ViolationReason
+from vane_contracts.streams.reference_team_standings import TeamStandingV1
 
 type Payload = dict[str, object]
 type Build = Callable[..., Payload]
