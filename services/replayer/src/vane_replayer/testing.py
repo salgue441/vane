@@ -97,17 +97,22 @@ class FakeStore:
         self.rows: dict[tuple[Table, UUID], Row] = {}
         self.log: list[tuple[str, Table, UUID]] = []
         self.batch_sizes: list[int] = []
+        self.session_statuses: dict[UUID, list[str]] = {}
 
     def upsert(self, table: Table, rows: Sequence[Row]) -> None:
         """Insert or overwrite rows by id."""
         self.batch_sizes.append(len(rows))
         for row in rows:
             self.rows[(table, row.id)] = row
+            if isinstance(row, SessionRow):
+                self.session_statuses.setdefault(row.id, []).append(row.status)
             self.log.append(("upsert", table, row.id))
 
     def update(self, table: Table, row_id: UUID, changes: Mapping[str, Scalar]) -> None:
         """Change columns of an existing row."""
         self.rows[(table, row_id)] = replace(cast("Any", self.rows[(table, row_id)]), **changes)
+        if "status" in changes and table is Table.SESSIONS:
+            self.session_statuses.setdefault(row_id, []).append(str(changes["status"]))
         self.log.append(("update", table, row_id))
 
     def table(self, table: Table) -> list[Row]:
