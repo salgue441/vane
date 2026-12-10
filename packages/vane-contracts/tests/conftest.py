@@ -57,6 +57,14 @@ _PAYLOADS: dict[str, Payload] = {
         "race_date": "2024-07-07",
         "is_cancelled": False,
     },
+    "sessions": {
+        "round_id": "22222222-2222-4222-8222-222222222222",
+        "type": "R",
+        "number": 1,
+        "starts_at": "2024-07-07T14:00:00Z",
+        "scheduled_laps": 52,
+        "status": "finished",
+    },
 }
 
 
