@@ -1,0 +1,26 @@
+[project]
+name = "vane-replayer"
+version = "0.1.0"
+description = "Replays Formula 1 history into the operational database as a live workload"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "psycopg[binary]>=3.3.10",
+    "vane-config",
+]
+
+[project.scripts]
+vane-replayer = "vane_replayer.main:main"
+
+[dependency-groups]
+dev = [
+    "testcontainers[postgres]>=4.15.0",
+]
+
+[tool.uv.sources]
+vane-config = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
