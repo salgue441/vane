@@ -94,6 +94,14 @@ _PAYLOADS: dict[str, Payload] = {
         "duration_ms": 22_500,
         "local_time": "14:32:10",
     },
+    "reference_driver_standings": {
+        "season_id": "22222222-2222-4222-8222-222222222222",
+        "round_id": "33333333-3333-4333-8333-333333333333",
+        "driver_id": "44444444-4444-4444-8444-444444444444",
+        "points": "437.50",
+        "position": 1,
+        "wins": 9,
+    },
 }
 
 
