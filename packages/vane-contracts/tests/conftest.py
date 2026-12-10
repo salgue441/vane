@@ -65,6 +65,21 @@ _PAYLOADS: dict[str, Payload] = {
         "scheduled_laps": 52,
         "status": "finished",
     },
+    "session_entries": {
+        "session_id": "22222222-2222-4222-8222-222222222222",
+        "driver_id": "33333333-3333-4333-8333-333333333333",
+        "team_id": "44444444-4444-4444-8444-444444444444",
+        "car_number": 44,
+        "grid": 2,
+        "position": 1,
+        "is_classified": True,
+        "status": "finished",
+        "points": "25.00",
+        "time_ms": 5_400_000,
+        "laps_completed": 52,
+        "fastest_lap_rank": 3,
+        "is_final": True,
+    },
 }
 
 
