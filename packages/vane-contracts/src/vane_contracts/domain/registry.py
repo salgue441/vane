@@ -1,0 +1,120 @@
+"""Registry of versioned stream contracts."""
+
+import json
+from collections.abc import Sequence
+
+from pydantic import ValidationError
+from pydantic_core import ErrorDetails
+
+from vane_contracts.domain.base import Contract
+from vane_contracts.domain.result import Valid, Violation, ViolationReason
+
+_ROOT = "<root>"
+_REASON_BY_ERROR_TYPE = {
+    "extra_forbidden": ViolationReason.UNKNOWN_FIELD,
+    "missing": ViolationReason.MISSING_FIELD,
+}
+_PRECEDENCE = (
+    ViolationReason.UNKNOWN_FIELD,
+    ViolationReason.MISSING_FIELD,
+    ViolationReason.INVALID_VALUE,
+)
+
+
+class UnknownStreamError(LookupError):
+    """No contract is registered for the requested stream."""
+
+
+class ContractRegistry:
+    """Maps stream names and versions to contracts and validates payloads."""
+
+    def __init__(self) -> None:
+        """Create an empty registry."""
+        self._contracts: dict[str, dict[int, type[Contract]]] = {}
+
+    def register(self, stream: str, version: int, model: type[Contract]) -> None:
+        """Register a contract version for a stream.
+
+        Args:
+            stream: Stream name.
+            version: Contract version, unique within the stream.
+            model: Contract class describing that version.
+
+        Raises:
+            ValueError: If the stream already has that version.
+
+        """
+        versions = self._contracts.setdefault(stream, {})
+        if version in versions:
+            msg = f"contract already registered for {stream!r} version {version}"
+            raise ValueError(msg)
+        versions[version] = model
+
+    def latest(self, stream: str) -> int:
+        """Return the highest registered version of a stream.
+
+        Args:
+            stream: Stream name.
+
+        Returns:
+            The highest version number.
+
+        Raises:
+            UnknownStreamError: If the stream has no registered contract.
+
+        """
+        versions = self._contracts.get(stream)
+        if not versions:
+            raise UnknownStreamError(stream)
+        return max(versions)
+
+    def validate(
+        self, stream: str, payload: object, version: int | None = None
+    ) -> Valid | Violation:
+        """Validate a JSON-typed payload without ever raising.
+
+        Args:
+            stream: Stream name.
+            payload: Decoded JSON value to validate.
+            version: Contract version, or None for the latest.
+
+        Returns:
+            Valid with the parsed record, or Violation describing the failure.
+
+        """
+        if stream not in self._contracts:
+            return Violation(stream, None, ViolationReason.UNKNOWN_STREAM, stream, payload)
+        chosen = self.latest(stream) if version is None else version
+        model = self._contracts[stream].get(chosen)
+        if model is None:
+            detail = f"{stream} version {chosen}"
+            return Violation(stream, chosen, ViolationReason.UNKNOWN_VERSION, detail, payload)
+        return _parse(stream, chosen, model, payload)
+
+
+def _parse(stream: str, version: int, model: type[Contract], payload: object) -> Valid | Violation:
+    try:
+        text = json.dumps(payload, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        detail = f"{_ROOT}: not_json_serialisable"
+        return Violation(stream, version, ViolationReason.INVALID_VALUE, detail, payload)
+    try:
+        return Valid(stream, version, model.model_validate_json(text))
+    except ValidationError as error:
+        reason, detail = _summarise(error.errors(include_input=False, include_url=False))
+        return Violation(stream, version, reason, detail, payload)
+
+
+def _summarise(errors: Sequence[ErrorDetails]) -> tuple[ViolationReason, str]:
+    reasons = {_reason_of(error) for error in errors}
+    reason = next(r for r in _PRECEDENCE if r in reasons)
+    detail = "; ".join(f"{_path_of(error)}: {error['type']}" for error in errors)
+    return reason, detail
+
+
+def _reason_of(error: ErrorDetails) -> ViolationReason:
+    return _REASON_BY_ERROR_TYPE.get(error["type"], ViolationReason.INVALID_VALUE)
+
+
+def _path_of(error: ErrorDetails) -> str:
+    return ".".join(str(part) for part in error["loc"]) or _ROOT

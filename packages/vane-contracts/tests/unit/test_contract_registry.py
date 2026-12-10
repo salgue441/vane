@@ -32,7 +32,7 @@ def test_latest_of_unknown_stream_raises_domain_error() -> None:
 
 
 def test_duplicate_registration_raises(registry: ContractRegistry) -> None:
-    with pytest.raises(ValueError, match="items.*1"):
+    with pytest.raises(ValueError, match=r"items.*1"):
         registry.register("items", 1, ItemV1)
 
 
