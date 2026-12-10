@@ -16,7 +16,9 @@ FIXTURE = Path(__file__).parents[1] / "fixtures" / "weekend"
 def postgres_dsn() -> Iterator[str]:
     if not SCHEMA.exists():
         pytest.skip(f"{SCHEMA} is not present in this checkout")
-    with PostgresContainer("postgres:17", driver=None) as container:
+    container = PostgresContainer("postgres:17", driver=None)
+    container.with_command("postgres -c fsync=off -c synchronous_commit=off")
+    with container:
         dsn = container.get_connection_url()
         with psycopg.connect(dsn, autocommit=True) as connection:
             connection.execute(SCHEMA.read_text(encoding="utf-8"))
