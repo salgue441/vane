@@ -46,6 +46,9 @@ _PAYLOADS: dict[str, Payload] = {
         "name": "McLaren",
         "nationality": "British",
     },
+    "seasons": {
+        "year": 2024,
+    },
 }
 
 
