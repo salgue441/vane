@@ -72,3 +72,17 @@ fail_under = 95
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
+
+[tool.importlinter]
+root_packages = ["vane_config", "vane_contracts"]
+
+[[tool.importlinter.contracts]]
+name = "vane_config: domain and ports never import adapters"
+type = "forbidden"
+source_modules = ["vane_config.domain", "vane_config.ports"]
+forbidden_modules = ["vane_config.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "workspace packages stay independent of each other"
+type = "independence"
+modules = ["vane_config", "vane_contracts"]
