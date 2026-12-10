@@ -49,6 +49,14 @@ _PAYLOADS: dict[str, Payload] = {
     "seasons": {
         "year": 2024,
     },
+    "rounds": {
+        "season_id": "22222222-2222-4222-8222-222222222222",
+        "circuit_id": "33333333-3333-4333-8333-333333333333",
+        "number": 1,
+        "name": "British Grand Prix",
+        "race_date": "2024-07-07",
+        "is_cancelled": False,
+    },
 }
 
 
