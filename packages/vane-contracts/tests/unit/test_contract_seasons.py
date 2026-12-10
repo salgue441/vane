@@ -1,9 +1,9 @@
 from collections.abc import Callable
 
 import pytest
-from vane_contracts.streams.seasons import SeasonV1
 
 from vane_contracts.domain.result import Valid, Violation, ViolationReason
+from vane_contracts.streams.seasons import SeasonV1
 
 type Payload = dict[str, object]
 type Build = Callable[..., Payload]

@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import date
 
 import pytest
 
@@ -17,7 +18,7 @@ def test_valid_driver_passes(make_payload: Build, validate: Validate) -> None:
 
     assert isinstance(result, Valid)
     assert isinstance(result.record, DriverV1)
-    assert result.record.date_of_birth.isoformat() == "1985-01-07"
+    assert result.record.date_of_birth == date(1985, 1, 7)
 
 
 @pytest.mark.parametrize("column", NULLABLE)
