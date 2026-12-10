@@ -122,7 +122,17 @@ def _lap_events(data: SessionData, origin_ms: int) -> tuple[list[Event], int]:
 
 def _initial_entry(entry: SessionEntryRow) -> SessionEntryRow:
     """Return the entry as first seen: grid known, nothing classified yet."""
-    return replace(entry, **dict.fromkeys(_CLASSIFICATION_COLUMNS), is_final=False)
+    return replace(
+        entry,
+        position=None,
+        is_classified=None,
+        status=None,
+        points=None,
+        time_ms=None,
+        laps_completed=None,
+        fastest_lap_rank=None,
+        is_final=False,
+    )
 
 
 def _classification(entry: SessionEntryRow, at_ms: int) -> Update:
