@@ -19,7 +19,7 @@ def postgres_dsn() -> Iterator[str]:
     with PostgresContainer("postgres:17", driver=None) as container:
         dsn = container.get_connection_url()
         with psycopg.connect(dsn, autocommit=True) as connection:
-            connection.execute(SCHEMA.read_text(encoding="utf-8"))  # type: ignore[arg-type]  # a trusted file, not user input
+            connection.execute(SCHEMA.read_text(encoding="utf-8"))
         yield dsn
 
 
