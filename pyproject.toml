@@ -11,7 +11,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*"]
+members = ["packages/*", "services/*"]
 
 [dependency-groups]
 dev = [
@@ -59,11 +59,11 @@ strict = true
 python_version = "3.13"
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["packages/*/src", "packages/*/tests", "tests"]
+files = ["packages/*/src", "packages/*/tests", "services/*/src", "services/*/tests", "tests"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
-testpaths = ["packages", "tests"]
+testpaths = ["packages", "services", "tests"]
 pythonpath = ["."]
 xfail_strict = true
 markers = [
@@ -73,7 +73,7 @@ markers = [
 
 [tool.coverage.run]
 branch = true
-source = ["packages"]
+source = ["packages", "services"]
 omit = ["*/tests/*"]
 
 [tool.coverage.report]
@@ -83,13 +83,19 @@ skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
 
 [tool.importlinter]
-root_packages = ["vane_config", "vane_contracts"]
+root_packages = ["vane_config", "vane_contracts", "vane_replayer"]
 
 [[tool.importlinter.contracts]]
 name = "vane_config: domain and ports never import adapters"
 type = "forbidden"
 source_modules = ["vane_config.domain", "vane_config.ports"]
 forbidden_modules = ["vane_config.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "vane_replayer: domain, ports and app never import adapters"
+type = "forbidden"
+source_modules = ["vane_replayer.domain", "vane_replayer.ports", "vane_replayer.app"]
+forbidden_modules = ["vane_replayer.adapters"]
 
 [[tool.importlinter.contracts]]
 name = "workspace packages stay independent of each other"
