@@ -98,7 +98,7 @@ services:
   bucket-init:
     image: amazon/aws-cli:2.27.50
     profiles: [core]
-    restart: "no"
+    restart: unless-stopped
     mem_limit: 128m
     depends_on:
       object-store:
@@ -108,11 +108,20 @@ services:
       AWS_SECRET_ACCESS_KEY: ${VANE_S3_SECRET_KEY:?set in .env}
       AWS_DEFAULT_REGION: us-east-1
       VANE_S3_BUCKET: ${VANE_S3_BUCKET:-bronze}
+    # Creates the bucket, then idles so that `up --wait` can observe it as
+    # healthy (a container that exits is reported as a failure by Compose).
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
         aws --endpoint-url http://object-store:8333 s3api head-bucket --bucket "$$VANE_S3_BUCKET"
-        || aws --endpoint-url http://object-store:8333 s3api create-bucket --bucket "$$VANE_S3_BUCKET"
+        || aws --endpoint-url http://object-store:8333 s3api create-bucket --bucket "$$VANE_S3_BUCKET";
+        aws --endpoint-url http://object-store:8333 s3api head-bucket --bucket "$$VANE_S3_BUCKET"
+        && touch /tmp/ready && exec sleep infinity
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
 
   debezium-server:
     image: quay.io/debezium/server:3.7.1.Final
