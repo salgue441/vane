@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck arch test test-unit check clean
+.PHONY: help install format lint typecheck arch test test-unit check clean up down logs ps nuke
+
+COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -28,6 +30,24 @@ test-unit: ## Run fast tests only
 	uv run pytest -m "not integration and not ollama"
 
 check: lint typecheck arch test ## Everything CI runs
+
+up: .env ## Start the core stack and wait until it is healthy
+	$(COMPOSE) up -d --wait
+
+down: .env ## Stop the core stack, keeping data
+	$(COMPOSE) down
+
+logs: .env ## Follow logs of the core stack
+	$(COMPOSE) logs -f --tail 100
+
+ps: .env ## Show the state of the core stack
+	$(COMPOSE) ps -a
+
+nuke: .env ## Stop the core stack and delete its volumes
+	$(COMPOSE) down -v --remove-orphans
+
+.env:
+	cp .env.example .env
 
 clean: ## Remove caches and build output
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .hypothesis .coverage coverage.xml htmlcov dist
