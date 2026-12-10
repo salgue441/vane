@@ -5,7 +5,7 @@ from pathlib import Path
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
 from vane_replayer.adapters.csv_dump import CsvDumpReader
-from vane_replayer.app.backfill import Backfill
+from vane_replayer.app.backfill import Backfill, BackfillReport
 from vane_replayer.domain.rows import (
     DriverStandingRow,
     LapRow,
@@ -20,7 +20,9 @@ from vane_replayer.testing import FakeStore, StepClock
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "weekend"
 
 
-def run_backfill(live_season: int, store: FakeStore | None = None, batch_size: int = 1000):  # noqa: ANN201 - test helper
+def run_backfill(
+    live_season: int, store: FakeStore | None = None, batch_size: int = 1000
+) -> tuple[FakeStore, BackfillReport]:
     store = store or FakeStore()
     settings = SettingsStore(
         ReplayerSettings, StubSource({"live_season": live_season, "batch_size": batch_size})

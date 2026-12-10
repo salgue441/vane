@@ -40,7 +40,7 @@ class BulkWriter:
 
     def write(self, table: Table, rows: Iterable[Row]) -> None:
         """Upsert ``rows`` into ``table`` in chunks."""
-        for chunk in batched(rows, self._batch_size):
+        for chunk in batched(rows, self._batch_size, strict=False):
             self._store.upsert(table, chunk)
             self.counts[table] += len(chunk)
 

@@ -11,6 +11,7 @@ class Progress:
         session_ref: Source reference of the session being replayed.
         events_done: Events of that session already applied.
         complete: Whether every event of the session has been applied.
+
     """
 
     session_ref: str

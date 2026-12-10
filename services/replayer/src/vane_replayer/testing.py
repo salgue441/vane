@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
+from typing import Any, cast
 from uuid import UUID
 
 from vane_replayer.domain.events import Scalar
@@ -106,7 +107,7 @@ class FakeStore:
 
     def update(self, table: Table, row_id: UUID, changes: Mapping[str, Scalar]) -> None:
         """Change columns of an existing row."""
-        self.rows[(table, row_id)] = replace(self.rows[(table, row_id)], **changes)
+        self.rows[(table, row_id)] = replace(cast("Any", self.rows[(table, row_id)]), **changes)
         self.log.append(("update", table, row_id))
 
     def table(self, table: Table) -> list[Row]:
