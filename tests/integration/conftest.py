@@ -161,9 +161,11 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     project = f"vane-it-{uuid.uuid4().hex[:8]}"
     try:
         up = _compose(project, env_file, override, "up", "-d", "--wait", timeout=UP_TIMEOUT_SECONDS)
-        if up.returncode != 0:
+        # `up --wait` does not block on one-shot services, so wait for the bucket bootstrap.
+        bootstrap = _compose(project, env_file, override, "wait", "bucket-init", timeout=120)
+        if up.returncode != 0 or bootstrap.returncode != 0:
             logs = _compose(project, env_file, override, "logs", "--tail", "60", timeout=60)
-            pytest.fail(f"compose up failed:\n{up.stderr}\n{logs.stdout}")
+            pytest.fail(f"compose up failed:\n{up.stderr}\n{bootstrap.stdout}\n{logs.stdout}")
         yield Stack(project=project, env=env)
     finally:
         _compose(project, env_file, override, "down", "-v", "--remove-orphans", timeout=180)
