@@ -24,3 +24,51 @@ dev = [
     "ruff>=0.17.7",
     "types-pyyaml>=6.0.12.20261206",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["packages/*/src", "services/*/src"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "PT", "RET",
+  "ARG", "PTH", "TID", "TC", "RUF", "S", "D", "ANN", "PL", "C90",
+]
+ignore = ["D203", "D213", "D104", "D105", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "D", "PLR2004", "ANN401"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+files = ["packages/*/src", "packages/*/tests"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+testpaths = ["packages"]
+xfail_strict = true
+markers = [
+  "integration: touches the filesystem, signals or external services",
+  "ollama: requires a local Ollama runtime",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["packages"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
