@@ -50,6 +50,15 @@ class ContractRegistry:
             raise ValueError(msg)
         versions[version] = model
 
+    def streams(self) -> frozenset[str]:
+        """Return the names of all registered streams.
+
+        Returns:
+            The registered stream names.
+
+        """
+        return frozenset(self._contracts)
+
     def latest(self, stream: str) -> int:
         """Return the highest registered version of a stream.
 
