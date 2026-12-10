@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "vane",
     "vane-config",
+    "vane-contracts",
 ]
 
 [[package]]
@@ -980,6 +981,17 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "watchfiles", specifier = ">=1.3.0" },
 ]
+
+[[package]]
+name = "vane-contracts"
+version = "0.1.0"
+source = { editable = "packages/vane-contracts" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.14.4" }]
 
 [[package]]
 name = "virtualenv"
