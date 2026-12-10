@@ -112,3 +112,15 @@ def test_unknown_round_is_an_error(tmp_path: Path) -> None:
 
     with pytest.raises(LookupError, match="2024"):
         module.extract(dump, tmp_path / "out", year=2024, round_number=99)
+
+
+def test_main_extracts_from_command_line_arguments(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dump, out = tmp_path / "dump", tmp_path / "out"
+    write_dump(dump, mini_dump())
+
+    status = load_script().main([str(dump), str(out), "2024", "5"])
+
+    assert status == 0
+    assert "lap: 2" in capsys.readouterr().out
