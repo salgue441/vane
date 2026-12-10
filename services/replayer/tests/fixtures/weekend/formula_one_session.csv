@@ -1,0 +1,10 @@
+id,api_id,completed_distance,completed_laps,has_time_data,is_cancelled,number,point_system_id,round_id,scheduled_laps,timestamp,timezone,type
+4619,session_MyYzQgij,,,t,f,9,22,1106,56,2024-04-21 07:00:00+00:00,Asia/Shanghai,R
+4620,session_JGFVEY9D,,,t,f,6,1,1106,,2024-04-20 07:00:00+00:00,Asia/Shanghai,Q1
+4621,session_p9SAUyZZ,,,t,f,7,1,1106,,2024-04-20 07:00:00+00:00,Asia/Shanghai,Q2
+4622,session_ebOa46hn,,,t,f,8,1,1106,,2024-04-20 07:00:00+00:00,Asia/Shanghai,Q3
+4623,session_5iQ006Ph,,,t,f,1,1,1106,,2024-04-19 03:30:00+00:00,Asia/Shanghai,FP1
+4624,session_wWXQ8VoT,,,t,f,2,1,1106,,2024-04-19 07:30:00+00:00,Asia/Shanghai,SQ1
+4625,session_MdBYOOeQ,,,t,f,3,1,1106,,2024-04-19 07:30:00+00:00,Asia/Shanghai,SQ2
+4626,session_4UD3pPdR,,,t,f,4,1,1106,,2024-04-19 07:30:00+00:00,Asia/Shanghai,SQ3
+4627,session_qR66TVES,,,t,f,5,23,1106,19,2024-04-20 03:00:00+00:00,Asia/Shanghai,SR

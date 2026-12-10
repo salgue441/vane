@@ -1,0 +1,11 @@
+id,api_id,base_team_id,country_code,name,nationality,primary_color,reference,wikipedia
+6,team_LjEBz7Xq,,ITA,Ferrari,Italian,#ED1131,ferrari,https://en.wikipedia.org/wiki/Scuderia_Ferrari
+48,team_tdiMmtQx,,DEU,Mercedes,German,#00D7B6,mercedes,https://en.wikipedia.org/wiki/Mercedes-Benz_in_Formula_One
+64,team_fhnXl3cF,,GBR,Aston Martin,British,#229971,aston_martin,https://en.wikipedia.org/wiki/Aston_Martin_in_Formula_One
+117,team_jJ6cuwXz,,GBR,McLaren,British,#F47600,mclaren,https://en.wikipedia.org/wiki/McLaren
+141,team_IJAI583X,,GBR,Williams,British,#1868DB,williams,https://en.wikipedia.org/wiki/Williams_Racing
+182,team_z7SnOy4M,,CHE,Sauber,Swiss,#01C00E,sauber,https://en.wikipedia.org/wiki/Sauber_Motorsport
+191,team_SYB8m2Vp,,AUT,Red Bull,Austrian,#4781D7,red_bull,https://en.wikipedia.org/wiki/Red_Bull_Racing
+207,team_aDYlrycX,,USA,Haas F1 Team,American,#9C9FA2,haas,https://en.wikipedia.org/wiki/Haas_F1_Team
+210,team_LJ6hqyXM,,FRA,Alpine F1 Team,French,#00A1E8,alpine,https://en.wikipedia.org/wiki/Alpine_F1_Team
+211,team_M2xA0S6V,,ITA,RB F1 Team,Italian,#6C98FF,rb,https://en.wikipedia.org/wiki/Racing_Bulls
