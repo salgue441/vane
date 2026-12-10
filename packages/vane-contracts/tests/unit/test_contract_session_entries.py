@@ -151,3 +151,11 @@ def test_naive_datetime_is_rejected(make_payload: Build, validate: Validate) -> 
     result = _violation(validate, make_payload("session_entries", updated_at="2026-12-10T10:00:00"))
 
     assert result.reason is ViolationReason.INVALID_VALUE
+
+
+def test_points_accept_json_integers(make_payload: Build, validate: Validate) -> None:
+    result = validate("session_entries", make_payload("session_entries", points=25))
+
+    assert isinstance(result, Valid)
+    assert isinstance(result.record, SessionEntryV1)
+    assert result.record.points == Decimal(25)
