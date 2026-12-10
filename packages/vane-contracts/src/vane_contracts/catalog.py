@@ -1,6 +1,7 @@
 """The contracts shipped with Vane."""
 
 from vane_contracts.domain.registry import ContractRegistry
+from vane_contracts.streams.circuits import CircuitV1
 from vane_contracts.streams.laps import LapV1
 
 
@@ -12,5 +13,6 @@ def default_registry() -> ContractRegistry:
 
     """
     registry = ContractRegistry()
+    registry.register("circuits", 1, CircuitV1)
     registry.register("laps", 1, LapV1)
     return registry
