@@ -1,15 +1,13 @@
 from collections.abc import Callable
 
 import pytest
-from vane_contracts.streams.sessions import SessionV1
 
 from vane_contracts.domain.result import Valid, Violation, ViolationReason
+from vane_contracts.streams.sessions import SessionStatus, SessionType, SessionV1
 
 type Payload = dict[str, object]
 type Build = Callable[..., Payload]
 type Validate = Callable[[str, Payload], Valid | Violation]
-
-from vane_contracts.streams.sessions import SessionStatus, SessionType
 
 NULLABLE = ["starts_at", "scheduled_laps"]
 SESSION_TYPES = [
