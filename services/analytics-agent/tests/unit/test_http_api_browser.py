@@ -13,7 +13,7 @@ from vane_agent.adapters.http_api import create_app
 from vane_agent.app.service import Outcome
 from vane_agent.domain.answer import Answer, Route
 
-TOKEN = "s3cret-token"
+TOKEN = "s3cret-token"  # noqa: S105 - a test value
 QUERY_ID = "a" * 32
 BEARER = {"Authorization": f"Bearer {TOKEN}"}
 POSTS = [("/query", {"question": "q"}), (f"/query/{QUERY_ID}/clarify", {"option": "a"})]
@@ -55,7 +55,7 @@ def test_local_names_are_served(host: str) -> None:
 
 @pytest.mark.parametrize(
     "host",
-    ["attacker.example", "localhost.attacker.example", "127.0.0.1.nip.io", "[::1].evil", "0.0.0.0"],
+    ["attacker.example", "localhost.attacker.example", "127.0.0.1.nip.io", "[::1].evil", "0.0.0.0"],  # noqa: S104 - refused
 )
 def test_a_rebound_name_is_refused_before_anything_runs(host: str) -> None:
     agent = FakeAgent()
@@ -119,9 +119,7 @@ def test_with_a_token_a_request_needs_it(
     path: str, body: dict[str, str], authorization: str | None
 ) -> None:
     agent = FakeAgent()
-    headers = (
-        {} if authorization is None else {"Authorization": authorization.encode().decode("latin-1")}
-    )
+    headers = [] if authorization is None else [(b"Authorization", authorization.encode())]
 
     response = client(agent, token=TOKEN).post(path, json=body, headers=headers)
 

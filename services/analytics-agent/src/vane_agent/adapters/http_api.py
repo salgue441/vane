@@ -5,13 +5,23 @@ options; ``POST /query/{id}/clarify`` picks one; ``GET /health`` says the
 service is up and which data it reads. Bodies are size-limited, every request
 has an id that appears in the response and the logs, and an error never carries
 a stack trace or an internal message.
+
+There are no user accounts. What the API does defend against is a web page,
+open in a browser on the same machine, driving it:
+
+- only local ``Host`` names are served, so a name rebound to 127.0.0.1 is
+  refused;
+- a ``POST`` must be ``application/json``, which a browser will not send across
+  sites without asking first (and the API grants no cross-origin access);
+- when a token is configured, everything but ``GET /health`` requires it.
 """
 
+import hmac
 import logging
 import math
 import re
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
 from datetime import date, datetime, time
 from typing import Annotated, Any, Protocol
@@ -20,6 +30,7 @@ from fastapi import FastAPI, Path, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from vane_agent.app.service import Outcome, UnknownOptionError, UnknownQueryError
@@ -30,6 +41,9 @@ logger = logging.getLogger(__name__)
 
 REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="-")
 """Id of the request being served, for log lines."""
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "analytics-agent")
+"""``Host`` names always served: loopback and the Compose service name."""
 
 _REQUEST_ID_HEADER = b"x-request-id"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -123,11 +137,42 @@ class _Envelope:
         return bytes(body)
 
 
+class _Gate:
+    """Middleware: requires the token, if there is one, and JSON on every ``POST``."""
+
+    def __init__(self, app: ASGIApp, token: str | None) -> None:
+        self._app = app
+        self._expected = None if token is None else f"Bearer {token}".encode()
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        headers = dict(scope["headers"])
+        refusal = None
+        if not self._authorised(scope, headers.get(b"authorization", b"")):
+            refusal = _error(401, "a valid bearer token is required")
+            refusal.headers["WWW-Authenticate"] = "Bearer"
+        elif scope["method"] == "POST" and not _is_json(headers.get(b"content-type", b"")):
+            refusal = _error(415, "the Content-Type must be application/json")
+        await (refusal or self._app)(scope, receive, send)
+
+    def _authorised(self, scope: Scope, given: bytes) -> bool:
+        if self._expected is None:
+            return True
+        if scope["method"] == "GET" and scope["path"] == "/health":
+            return True
+        # Takes the same time however much of the token is right.
+        return hmac.compare_digest(given, self._expected)
+
+
 def create_app(
     agent: Agent,
     *,
     status: Callable[[], Mapping[str, object]],
     max_body_bytes: int = 16_384,
+    token: str | None = None,
+    extra_hosts: Sequence[str] = (),
 ) -> FastAPI:
     """Build the application.
 
@@ -135,12 +180,20 @@ def create_app(
         agent: Answers the questions.
         status: Extra fields of the health response.
         max_body_bytes: Largest request body accepted.
+        token: Bearer token required on every route but ``GET /health``;
+            ``None`` requires none.
+        extra_hosts: ``Host`` names served besides :data:`LOCAL_HOSTS`.
 
     Returns:
         The ASGI application.
 
     """
     app = FastAPI(title="Vane analytics agent")
+    # The last one added runs first: envelope, then host, then token and type.
+    app.add_middleware(_Gate, token=token)
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *extra_hosts], www_redirect=False
+    )
     app.add_middleware(_Envelope, max_body_bytes=max_body_bytes)
     _handle_errors(app)
 
@@ -250,6 +303,10 @@ def _handle_errors(app: FastAPI) -> None:
 
 def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message, "request_id": REQUEST_ID.get()}, status_code=status)
+
+
+def _is_json(content_type: bytes) -> bool:
+    return content_type.split(b";")[0].strip().lower() == b"application/json"
 
 
 def _request_id(scope: Scope) -> str:

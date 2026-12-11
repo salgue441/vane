@@ -3,10 +3,10 @@ import shutil
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 import yaml
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from vane_agent import main as cli
@@ -16,9 +16,6 @@ from vane_models.app.settings import ModelSection
 from vane_models.ports.chat import ChatModel
 from vane_models.providers import default_registry
 from vane_models.testing import ScriptedChatModel
-
-if TYPE_CHECKING:
-    from fastapi import FastAPI
 
 REPO = Path(__file__).resolve().parents[4]
 WINS = "SELECT count(*) AS wins FROM mart_race_results WHERE position = 1"
@@ -304,9 +301,14 @@ def test_the_token_and_extra_hosts_reach_the_api(env: dict[str, str]) -> None:
 
 
 def test_ask_sends_the_token(env: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    sent: list[object] = []
-    monkeypatch.setattr(cli, "ask", lambda _question, **options: sent.append(options) or 0)
+    sent: list[dict[str, object]] = []
+
+    def record(_question: str, **options: object) -> int:
+        sent.append(options)
+        return 0
+
+    monkeypatch.setattr(cli, "ask", record)
 
     cli.main(["ask", "who?"], env | {"VANE_AGENT_TOKEN": "t0k"})
 
-    assert sent[0]["token"] == "t0k"  # type: ignore[index]
+    assert sent[0]["token"] == "t0k"  # noqa: S105 - a test value
