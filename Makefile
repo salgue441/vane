@@ -1,6 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck arch test test-unit test-ollama check clean up down logs ps nuke data
-.PHONY: help install format lint lint-sql typecheck arch test test-unit check clean up down logs ps nuke data dbt-build dbt-test dbt-docs
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama check clean up down logs ps nuke data dbt-build dbt-test dbt-docs
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
