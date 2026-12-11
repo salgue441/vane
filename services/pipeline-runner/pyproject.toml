@@ -1,0 +1,25 @@
+[project]
+name = "vane-runner"
+version = "0.1.0"
+description = "Runs the transformation cycle and publishes Gold snapshots"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "boto3>=1.44.23",
+    "dbt-core>=1.12.8",
+    "dbt-duckdb>=1.11.1",
+    "duckdb>=2.0.1",
+    "pyarrow>=26.0.1",
+    "vane-config",
+]
+
+[project.scripts]
+vane-runner = "vane_runner.main:run"
+
+[tool.uv.sources]
+vane-config = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
