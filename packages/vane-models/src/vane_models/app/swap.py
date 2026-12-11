@@ -73,13 +73,15 @@ def bind_to_store[T: Settings, S, P](
     *,
     select: Callable[[T], S],
     build: Callable[[S], P],
+    key: Callable[[S], object] = lambda selected: selected,
 ) -> Callable[[], None]:
-    """Rebuild and swap ``target`` when the selected part of the settings changes.
+    """Rebuild and swap ``target`` when the relevant part of the settings changes.
 
-    ``select`` picks the part of the settings the implementation depends on;
-    ``build`` creates an implementation from it. A reload that leaves the
-    selected part equal does nothing. A failing ``build`` is logged and the
-    previous implementation stays in service.
+    ``select`` picks the part of the settings the implementation depends on and
+    ``build`` creates an implementation from it. ``key`` narrows what counts as
+    a change (by default the whole selection). A reload that leaves the key
+    equal does nothing. A failing ``build`` is logged and the previous
+    implementation stays in service.
 
     Returns:
         A function that removes the subscription.
@@ -88,7 +90,7 @@ def bind_to_store[T: Settings, S, P](
 
     def on_change(previous: T, current: T) -> None:
         wanted = select(current)
-        if select(previous) == wanted:
+        if key(select(previous)) == key(wanted):
             return
         try:
             replacement = build(wanted)
@@ -114,8 +116,9 @@ def bind_chat_to_store[T: Settings](
     return bind_to_store(
         store,
         target,
-        select=lambda s: (lambda m: (m.chat, m.retry, m.prices))(select(s)),
-        build=lambda _: build_chat_model(select(store.current()), registry, env, recorder=recorder),
+        select=select,
+        build=lambda models: build_chat_model(models, registry, env, recorder=recorder),
+        key=lambda models: (models.chat, models.retry, models.prices),
     )
 
 
@@ -131,6 +134,7 @@ def bind_embedder_to_store[T: Settings](
     return bind_to_store(
         store,
         target,
-        select=lambda s: (lambda m: (m.embedder, m.retry))(select(s)),
-        build=lambda _: build_embedder(select(store.current()), registry, env),
+        select=select,
+        build=lambda models: build_embedder(models, registry, env),
+        key=lambda models: (models.embedder, models.retry),
     )
