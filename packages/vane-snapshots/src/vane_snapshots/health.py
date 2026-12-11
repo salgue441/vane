@@ -49,6 +49,21 @@ class Success:
 
 
 @dataclass(frozen=True, slots=True)
+class DlqRate:
+    """The runner's summary of how unusual recent dead-letter traffic is.
+
+    Attributes:
+        max_zscore: Largest robust z-score of any recent interval with more
+            dead letters than usual; zero when there is none.
+        spike: Whether the runner's own threshold calls any interval a spike.
+
+    """
+
+    max_zscore: float
+    spike: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Health:
     """What ``health.json`` says.
 
@@ -57,6 +72,8 @@ class Health:
         last_success: The latest cycle that published; ``None`` until one has.
         row_counts: Rows per Gold model in the latest published snapshot.
         dlq_counts: Dead-letter records by reason.
+        dlq_rate: Scores of the recent dead-letter rate; ``None`` until the
+            runner has computed them.
 
     """
 
@@ -64,6 +81,7 @@ class Health:
     last_success: Success | None
     row_counts: Mapping[str, int]
     dlq_counts: Mapping[str, int]
+    dlq_rate: DlqRate | None = None
 
 
 def read_health(snapshot_dir: Path) -> Health | None:
@@ -105,7 +123,20 @@ def _parse(document: Mapping[str, object]) -> Health:
         _parse_success(document["last_success"]),
         _counts(document["row_counts"]),
         _counts(document["dlq_counts"]),
+        _parse_rate(document.get("dlq_rate")),
     )
+
+
+def _parse_rate(raw: object) -> DlqRate | None:
+    if raw is None:
+        return None
+    rate = _mapping(raw)
+    score, spike = rate["max_zscore"], rate["spike"]
+    if not isinstance(score, int | float) or isinstance(score, bool):
+        raise TypeError("max_zscore must be a number")
+    if not isinstance(spike, bool):
+        raise TypeError("spike must be true or false")
+    return DlqRate(float(score), spike)
 
 
 def _parse_success(raw: object) -> Success | None:

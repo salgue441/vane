@@ -1,6 +1,13 @@
 """How readers find the published Gold snapshot and its health record."""
 
-from vane_snapshots.health import Attempt, AttemptStatus, Health, Success, read_health
+from vane_snapshots.health import (
+    Attempt,
+    AttemptStatus,
+    DlqRate,
+    Health,
+    Success,
+    read_health,
+)
 from vane_snapshots.refs import (
     CURRENT_NAME,
     HEALTH_NAME,
@@ -18,6 +25,7 @@ __all__ = [
     "RUN_ID_PATTERN",
     "Attempt",
     "AttemptStatus",
+    "DlqRate",
     "Health",
     "SnapshotError",
     "SnapshotRef",
