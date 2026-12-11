@@ -138,7 +138,9 @@ def http_server() -> Iterator[tuple[int, list[str]]]:
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    )
     thread.start()
     yield server.server_address[1], seen
     server.shutdown()
@@ -252,19 +254,28 @@ def test_nothing_a_statement_creates_survives_the_connection(
         second.close()
 
 
-LEAK = duckdb.sql("SELECT 'leaked through a python variable' AS secret")
+pyarrow = pytest.importorskip("pyarrow")
+LEAK = pyarrow.table({"secret": ["leaked through a python variable"]})
 
 
 def test_a_table_name_never_resolves_to_a_variable_of_the_host_process(
-    raw: duckdb.DuckDBPyConnection,
+    snapshot: SnapshotRef,
 ) -> None:
-    control = duckdb.connect()
-
-    assert control.execute("SELECT secret FROM LEAK").fetchall() == [
-        ("leaked through a python variable",)
-    ]
-    with pytest.raises(duckdb.CatalogException):
-        raw.execute("SELECT secret FROM LEAK")
+    permissive = duckdb.connect(
+        str(snapshot.database_path), read_only=True, config={"python_enable_replacements": True}
+    )
+    try:
+        assert permissive.execute("SELECT secret FROM LEAK").fetchall() == [
+            ("leaked through a python variable",)
+        ]
+    finally:
+        permissive.close()
+    sandboxed = open_sandbox_connection(snapshot.database_path, memory_limit="64MB", threads=1)
+    try:
+        with pytest.raises(duckdb.CatalogException):
+            sandboxed.execute("SELECT secret FROM LEAK")
+    finally:
+        sandboxed.close()
 
 
 def test_the_raw_connection_counts_the_session_it_cannot_change(

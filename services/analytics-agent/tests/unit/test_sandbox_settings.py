@@ -2,11 +2,13 @@
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
 
-from vane_agent.adapters.duckdb_sandbox import open_sandbox_connection
+from vane_agent.adapters import duckdb_sandbox
+from vane_agent.adapters.duckdb_sandbox import SandboxConfigurationError, open_sandbox_connection
 from vane_snapshots import SnapshotRef
 
 
@@ -93,7 +95,51 @@ def test_the_local_filesystem_is_disabled_and_the_lock_is_the_last_statement(
 
     open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=1).close()
 
-    assert statements == [
+    assert [sql for sql in statements if sql.startswith("SET")] == [
         "SET disabled_filesystems = 'LocalFileSystem'",
         "SET lock_configuration = true",
     ]
+
+
+def test_a_second_connection_to_the_same_snapshot_is_locked_too(snapshot: SnapshotRef) -> None:
+    first = open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=2)
+    second = open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=2)
+    try:
+        with pytest.raises(duckdb.InvalidInputException, match="locked"):
+            second.execute("SET enable_external_access = true")
+        assert second.execute("SELECT count(*) FROM dim_drivers").fetchall() == [(6,)]
+    finally:
+        first.close()
+        second.close()
+
+
+def test_a_snapshot_already_open_with_another_configuration_is_refused(
+    snapshot: SnapshotRef,
+) -> None:
+    permissive = duckdb.connect(str(snapshot.database_path), read_only=True)
+    try:
+        with pytest.raises(duckdb.ConnectionException, match="different configuration"):
+            open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=2)
+    finally:
+        permissive.close()
+
+
+def test_a_connection_that_cannot_be_proven_locked_is_closed_and_refused(
+    snapshot: SnapshotRef, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(duckdb_sandbox, "_is_locked", lambda _connection: False)
+    opened: list[duckdb.DuckDBPyConnection] = []
+    real_connect = duckdb.connect
+
+    def recording_connect(*args: Any, **kwargs: Any) -> duckdb.DuckDBPyConnection:
+        connection = real_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(duckdb, "connect", recording_connect)
+
+    with pytest.raises(SandboxConfigurationError):
+        open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=2)
+
+    with pytest.raises(duckdb.ConnectionException):
+        opened[0].execute("SELECT 1")

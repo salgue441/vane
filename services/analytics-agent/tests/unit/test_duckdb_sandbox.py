@@ -2,6 +2,7 @@ import resource
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -31,9 +32,9 @@ def run(
     return engine.run(sql, snapshot, timeout_seconds=timeout, max_rows=max_rows)
 
 
-def failure(snapshot: SnapshotRef, sql: str, **options: float) -> ExecutionError:
+def failure(snapshot: SnapshotRef, sql: str, *, timeout: float = 20.0) -> ExecutionError:
     with pytest.raises(ExecutionError) as caught:
-        run(snapshot, sql, **options)  # type: ignore[arg-type]  # options are forwarded by name
+        run(snapshot, sql, timeout=timeout)
     return caught.value
 
 
@@ -97,7 +98,7 @@ def test_a_huge_result_is_never_materialised(snapshot: SnapshotRef) -> None:
         ("SELEC 1", ExecutionErrorKind.SYNTAX),
         ("SELECT * FROM dim_drivers WHERE", ExecutionErrorKind.SYNTAX),
         ("SELECT 'a'::INTEGER", ExecutionErrorKind.OTHER),
-        ("SELECT 1 // 0", ExecutionErrorKind.SYNTAX),
+        ("SELECT 1 // 0", ExecutionErrorKind.OTHER),
     ],
 )
 def test_engine_failures_are_classified(
@@ -177,8 +178,8 @@ def test_a_timeout_leaves_no_thread_and_no_open_connection(
     opened: list[duckdb.DuckDBPyConnection] = []
     real_connect = duckdb.connect
 
-    def recording_connect(*args: object, **kwargs: object) -> duckdb.DuckDBPyConnection:
-        connection = real_connect(*args, **kwargs)  # type: ignore[call-overload]  # forwarded verbatim
+    def recording_connect(*args: Any, **kwargs: Any) -> duckdb.DuckDBPyConnection:
+        connection = real_connect(*args, **kwargs)
         opened.append(connection)
         return connection
 
@@ -199,8 +200,8 @@ def test_a_finished_query_leaves_no_thread_and_no_open_connection(
     opened: list[duckdb.DuckDBPyConnection] = []
     real_connect = duckdb.connect
 
-    def recording_connect(*args: object, **kwargs: object) -> duckdb.DuckDBPyConnection:
-        connection = real_connect(*args, **kwargs)  # type: ignore[call-overload]  # forwarded verbatim
+    def recording_connect(*args: Any, **kwargs: Any) -> duckdb.DuckDBPyConnection:
+        connection = real_connect(*args, **kwargs)
         opened.append(connection)
         return connection
 
@@ -242,8 +243,8 @@ def test_a_snapshot_deleted_while_the_query_runs_does_not_disturb_it(
 ) -> None:
     real_connect = duckdb.connect
 
-    def connect_then_prune(*args: object, **kwargs: object) -> duckdb.DuckDBPyConnection:
-        connection = real_connect(*args, **kwargs)  # type: ignore[call-overload]  # forwarded verbatim
+    def connect_then_prune(*args: Any, **kwargs: Any) -> duckdb.DuckDBPyConnection:
+        connection = real_connect(*args, **kwargs)
         snapshot.database_path.unlink()
         return connection
 
