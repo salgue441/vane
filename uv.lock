@@ -2747,7 +2747,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "scikit-learn", specifier = ">=1.5.0" },
+    { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "vane-config", editable = "packages/vane-config" },
 ]
 
