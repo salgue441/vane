@@ -33,14 +33,14 @@ def test_otherwise_there_is_nothing_to_add(message: str, catalog: Catalog) -> No
 
 
 def test_a_table_asked_for_a_column_it_lacks_has_its_columns_listed(catalog: Catalog) -> None:
-    hint = column_hint('Table "dim_drivers" does not have a column named "driver_name"', catalog)
+    hint = column_hint('Table "dim_drivers" does not have a column named "lap_time_ms"', catalog)
 
     assert "The columns of dim_drivers are: " in hint
-    assert "full_name" in hint
-    assert "mart_race_results" in hint
+    assert "surname" in hint
+    assert "is a column of: mart_lap_pace." in hint
 
 
 def test_an_alias_is_not_mistaken_for_a_table(catalog: Catalog) -> None:
-    hint = column_hint('Table "d" does not have a column named "driver_name"', catalog)
+    hint = column_hint('Table "d" does not have a column named "lap_time_ms"', catalog)
 
     assert "The columns of" not in hint
