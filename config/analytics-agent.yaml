@@ -1,0 +1,39 @@
+# Analytics agent settings. Reloaded on file change or SIGHUP; each question
+# keeps the settings it started with. Only query.max_concurrent needs a restart.
+models:
+  chat:
+    provider: ollama            # ollama | openai_compatible | anthropic
+    model: qwen2.5-coder:7b
+    timeout_seconds: 180        # the first call also loads the model
+    options:
+      num_ctx: 8192
+  embedder:
+    provider: ollama            # ollama | openai_compatible | hashing
+    model: nomic-embed-text
+    timeout_seconds: 60
+  retry:
+    max_attempts: 2
+screen:
+  max_question_chars: 500
+  injection_threshold: 0.75     # classifier confidence that refuses a question
+ambiguity:
+  unanswerable_threshold: 0.6   # classifier confidence that refuses a question
+  out_of_scope_override: 0.75   # confidence that accepts a question with no domain word
+retrieval:
+  top_k: 4                      # tables per prompt, plus the tables they join to
+generation:
+  max_attempts: 3               # queries proposed per question, repairs included
+  temperature: 0.0
+  max_tokens: 1000
+query:
+  default_limit: 100
+  max_limit: 1000
+  timeout_seconds: 10
+  memory_limit_mb: 256          # DuckDB's own limit
+  threads: 2
+  worker_headroom_mb: 512       # hard cap on the query process, above DuckDB's limit
+  max_result_mb: 8
+  max_concurrent: 2             # read at start-up
+health:
+  stale_after_seconds: 900
+  max_dead_letter_ratio: 0.05
