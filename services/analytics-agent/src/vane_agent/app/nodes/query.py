@@ -61,7 +61,7 @@ def retrieve_context(state: AgentState, deps: AgentDeps) -> AgentState:
         deps.snapshots.health(),
         now=deps.now(),
         stale_after_seconds=thresholds.stale_after_seconds,
-        max_dead_letter_ratio=thresholds.max_dead_letter_ratio,
+        max_dlq_zscore=thresholds.max_dlq_zscore,
     )
     return {"run_id": snapshot.run_id, "schema": catalog.render(tables), "health_caveats": caveats}
 

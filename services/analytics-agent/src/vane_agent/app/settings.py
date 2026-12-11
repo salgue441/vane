@@ -117,13 +117,13 @@ class HealthSettings(Settings):
 
     Attributes:
         stale_after_seconds: Age of the last publish beyond which data is stale.
-        max_dead_letter_ratio: Rejected events per published row beyond which
-            the data is suspect.
+        max_dlq_zscore: Robust z-score of the dead-letter rate, as the runner
+            scores it, beyond which the data is suspect.
 
     """
 
     stale_after_seconds: Annotated[float, Field(gt=0)] = 900.0
-    max_dead_letter_ratio: Annotated[float, Field(ge=0)] = 0.05
+    max_dlq_zscore: Annotated[float, Field(gt=0)] = 3.5
 
 
 class AgentSettings(Settings):

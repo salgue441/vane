@@ -33,7 +33,7 @@ def health_caveats(
     *,
     now: datetime,
     stale_after_seconds: float,
-    max_dead_letter_ratio: float,
+    max_dlq_zscore: float,
 ) -> tuple[Caveat, ...]:
     """Flag data that may be old or incomplete.
 
@@ -41,7 +41,7 @@ def health_caveats(
         health: The pipeline's health record, if it left a readable one.
         now: The current time, timezone-aware.
         stale_after_seconds: Age of the last publish beyond which data is stale.
-        max_dead_letter_ratio: Rejected events per published row beyond which
+        max_dlq_zscore: Robust z-score of the dead-letter rate beyond which
             the data is suspect.
 
     Returns:
@@ -56,7 +56,6 @@ def health_caveats(
         found.append(Caveat.STALE_DATA)
     if health.last_attempt.status is AttemptStatus.FAILED:
         found.append(Caveat.LAST_RUN_FAILED)
-    dead = sum(health.dlq_counts.values())
-    if dead > max_dead_letter_ratio * max(sum(health.row_counts.values()), 1):
+    if health.dlq_rate is not None and health.dlq_rate.max_zscore > max_dlq_zscore:
         found.append(Caveat.DLQ_ANOMALY)
     return tuple(found)
