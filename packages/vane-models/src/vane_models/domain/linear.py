@@ -7,6 +7,9 @@ from numpy.typing import NDArray
 
 type Array = NDArray[np.float64]
 
+_MIN_CLASSES = 2
+_MATRIX_NDIM = 2
+
 
 @dataclass(frozen=True, slots=True)
 class LinearModel:
@@ -28,12 +31,16 @@ class LinearModel:
 
     def __post_init__(self) -> None:
         """Validate shapes and values."""
-        if len(self.classes) < 2:  # noqa: PLR2004 - a classifier needs two classes
+        if len(self.classes) < _MIN_CLASSES:
             raise ValueError("a model needs at least two classes")
         if len(set(self.classes)) != len(self.classes):
             raise ValueError("class labels must be unique")
         rows = len(self.classes)
-        if self.coef.ndim != 2 or self.coef.shape[0] != rows or self.intercept.shape != (rows,):  # noqa: PLR2004
+        if (
+            self.coef.ndim != _MATRIX_NDIM
+            or self.coef.shape[0] != rows
+            or self.intercept.shape != (rows,)
+        ):
             raise ValueError("coefficient or intercept shape does not match the classes")
         if not (np.isfinite(self.coef).all() and np.isfinite(self.intercept).all()):
             raise ValueError("parameters must be finite")
