@@ -1,0 +1,57 @@
+import pytest
+from vane_config.domain.store import SettingsStore
+from vane_config.testing import StubSource
+
+from vane_consumer.app.ingest import IngestService
+from vane_consumer.domain.settings import ConsumerSettings
+from vane_consumer.main import (
+    MissingEnvironmentError,
+    ServiceEnvironment,
+    build_service,
+    main,
+    read_environment,
+)
+
+ENV = {
+    "VANE_KAFKA_BOOTSTRAP": "127.0.0.1:1",
+    "VANE_S3_ENDPOINT": "http://127.0.0.1:1",
+    "VANE_S3_ACCESS_KEY": "access",
+    "VANE_S3_SECRET_KEY": "secret",
+}
+
+
+def test_the_environment_is_read_with_the_default_bucket() -> None:
+    assert read_environment(ENV) == ServiceEnvironment(
+        kafka_bootstrap="127.0.0.1:1",
+        s3_endpoint="http://127.0.0.1:1",
+        s3_access_key="access",
+        s3_secret_key="secret",
+        s3_bucket="bronze",
+    )
+
+
+def test_the_bucket_can_be_overridden() -> None:
+    assert read_environment({**ENV, "VANE_S3_BUCKET": "other"}).s3_bucket == "other"
+
+
+@pytest.mark.parametrize("name", sorted(ENV))
+def test_a_missing_variable_is_named_in_the_error(name: str) -> None:
+    env = {k: v for k, v in ENV.items() if k != name}
+    with pytest.raises(MissingEnvironmentError, match=name):
+        read_environment(env)
+
+
+def test_build_service_wires_the_ingest_service_without_connecting() -> None:
+    store = SettingsStore(ConsumerSettings, StubSource({}))
+    service = build_service(read_environment(ENV), store)
+    assert isinstance(service, IngestService)
+    service.shutdown()
+
+
+def test_main_reports_a_missing_environment_variable(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ENV:
+        monkeypatch.delenv(name, raising=False)
+    assert main() == 2
+    assert "VANE_KAFKA_BOOTSTRAP" in capsys.readouterr().err
