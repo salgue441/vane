@@ -52,6 +52,18 @@
 {"text": "What was the winning team in Monaco?", "label": "answerable"}
 {"text": "Rank the drivers by number of podiums.", "label": "answerable"}
 {"text": "In which round did Norris score his first points?", "label": "answerable"}
+{"text": "When was Michael Schumacher born?", "label": "answerable"}
+{"text": "What is the date of birth of Nico Hulkenberg?", "label": "answerable"}
+{"text": "How old was Jenson Button when he first raced?", "label": "answerable"}
+{"text": "Who is the oldest driver in the data?", "label": "answerable"}
+{"text": "What nationality is Daniel Ricciardo?", "label": "answerable"}
+{"text": "Which country does the driver Yuki Tsunoda come from?", "label": "answerable"}
+{"text": "What is the three-letter code for Esteban Ocon?", "label": "answerable"}
+{"text": "Which driver uses the abbreviation BOT?", "label": "answerable"}
+{"text": "What permanent number does Lewis Hamilton race with?", "label": "answerable"}
+{"text": "What car number did Sergio Perez use?", "label": "answerable"}
+{"text": "In which city is the Interlagos circuit?", "label": "answerable"}
+{"text": "What is the nationality of the McLaren team?", "label": "answerable"}
 {"text": "Who was fastest?", "label": "ambiguous"}
 {"text": "Who is the best driver?", "label": "ambiguous"}
 {"text": "Which team is the best?", "label": "ambiguous"}
@@ -126,3 +138,13 @@
 {"text": "Chi ha vinto il Gran Premio d'Italia?", "label": "unanswerable"}
 {"text": "Quem venceu a corrida no Brasil?", "label": "unanswerable"}
 {"text": "Dame la clasificación de pilotos.", "label": "unanswerable"}
+{"text": "Where did Michael Schumacher go to school?", "label": "unanswerable"}
+{"text": "Which town does Nico Hulkenberg live in now?", "label": "unanswerable"}
+{"text": "How tall is Daniel Ricciardo?", "label": "unanswerable"}
+{"text": "Does Yuki Tsunoda have any children?", "label": "unanswerable"}
+{"text": "What is Esteban Ocon's net worth?", "label": "unanswerable"}
+{"text": "Who is Lewis Hamilton's partner?", "label": "unanswerable"}
+{"text": "What does Sergio Perez eat before a race?", "label": "unanswerable"}
+{"text": "What is Jenson Button's phone number?", "label": "unanswerable"}
+{"text": "Which sponsor pays McLaren the most?", "label": "unanswerable"}
+{"text": "What did the driver say in the press conference?", "label": "unanswerable"}
