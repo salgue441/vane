@@ -194,6 +194,10 @@ and positions go straight to Redpanda (`vane.telemetry.car`,
 through Postgres and CDC like everything else. Where race control data exists,
 it decides which laps ran behind a safety car or under a red flag.
 
+Real telemetry has a few impossible readings (54 of 417,220 car samples in the
+2024 Bahrain race report a gear above 8). They land in the dead-letter queue as
+`invalid_value`, and everything else flows.
+
 OpenF1 data is downloaded to your machine into the git-ignored `data/openf1/`
 and is never redistributed by this repository; the test fixtures in the same
 shape are made up. A stack created before these tables existed needs
