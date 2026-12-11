@@ -1,0 +1,135 @@
+version: 2
+
+models:
+  - name: dim_drivers
+    description: >
+      Dimension of Formula 1 drivers, one row per driver who appears in the data.
+      Join to any mart on driver_id. Rows deleted at the source are excluded.
+    meta:
+      grain: one row per driver
+      primary_key: driver_id
+      join_keys: {}
+    columns:
+      - name: driver_id
+        description: Unique identifier of the driver (UUID). Join key used by every mart.
+        data_tests: [not_null, unique]
+      - name: driver_reference
+        description: Short stable text key of the driver in the source, such as max_verstappen.
+        data_tests: [not_null]
+      - name: full_name
+        description: Forename and surname of the driver, such as Max Verstappen. Use this for display and for matching a driver named in a question.
+        data_tests: [not_null]
+      - name: forename
+        description: Given name of the driver.
+      - name: surname
+        description: Family name of the driver.
+      - name: driver_code
+        description: Three-letter abbreviation used on timing screens, such as VER. Null for drivers from before codes were used.
+      - name: nationality
+        description: Nationality of the driver as a demonym such as Dutch or British. Null when unknown.
+      - name: permanent_number
+        description: Career car number chosen by the driver since 2014. Null for drivers who never had one.
+      - name: date_of_birth
+        description: Date of birth of the driver. Null when unknown.
+
+  - name: dim_teams
+    description: >
+      Dimension of teams (constructors), one row per team. A team that was renamed
+      or sold appears as a separate row for each identity the source records.
+      Join to any mart on team_id.
+    meta:
+      grain: one row per team
+      primary_key: team_id
+      join_keys: {}
+    columns:
+      - name: team_id
+        description: Unique identifier of the team (UUID). Join key used by every mart.
+        data_tests: [not_null, unique]
+      - name: team_reference
+        description: Short stable text key of the team in the source, such as red_bull.
+        data_tests: [not_null]
+      - name: team_name
+        description: Name of the team as used in results, such as Ferrari or Red Bull.
+        data_tests: [not_null]
+      - name: nationality
+        description: Nationality of the team. Null when unknown.
+
+  - name: dim_circuits
+    description: >
+      Dimension of circuits, one row per circuit. Join to dim_races or any mart
+      that carries circuit_id.
+    meta:
+      grain: one row per circuit
+      primary_key: circuit_id
+      join_keys: {}
+    columns:
+      - name: circuit_id
+        description: Unique identifier of the circuit (UUID).
+        data_tests: [not_null, unique]
+      - name: circuit_reference
+        description: Short stable text key of the circuit in the source, such as albert_park.
+        data_tests: [not_null]
+      - name: circuit_name
+        description: Name of the circuit, such as Albert Park Grand Prix Circuit.
+        data_tests: [not_null]
+      - name: locality
+        description: Town or city of the circuit. Null when unknown.
+      - name: country
+        description: Country of the circuit. Null when unknown.
+      - name: country_code
+        description: Country code of the circuit as given by the source. Null when unknown.
+
+  - name: dim_races
+    description: >
+      Dimension of races, one row per round (race weekend) of a championship
+      season. Carries the season year, the round number within the season, the
+      race name and date, and the circuit. Cancelled rounds are included and
+      flagged. Use season_year and round_number to identify a race in questions;
+      join to marts on race_id.
+    meta:
+      grain: one row per round (race weekend)
+      primary_key: race_id
+      join_keys:
+        circuit_id: dim_circuits.circuit_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [season_year, round_number]
+          config:
+            where: "not is_cancelled"
+    columns:
+      - name: race_id
+        description: Unique identifier of the round (UUID). Join key used by every mart.
+        data_tests: [not_null, unique]
+      - name: season_year
+        description: Championship season, a calendar year such as 2024.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1. Cancelled rounds can share a number with the round that replaced them.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix, such as Chinese Grand Prix.
+        data_tests: [not_null]
+      - name: race_date
+        description: Date of the race (Sunday session). Null when unknown.
+      - name: circuit_id
+        description: Circuit where the round is held.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_circuits')
+                field: circuit_id
+      - name: circuit_name
+        description: Name of the circuit.
+      - name: country
+        description: Country where the race is held.
+      - name: has_sprint
+        description: True when the weekend includes a sprint race session.
+        data_tests: [not_null]
+      - name: is_cancelled
+        description: True when the round was cancelled. A cancelled round has no results.
+        data_tests: [not_null]
+      - name: has_results
+        description: True when the race has at least one result entry. False for cancelled rounds and for races not yet run.
+        data_tests: [not_null]
