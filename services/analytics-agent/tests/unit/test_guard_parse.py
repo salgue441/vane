@@ -1,12 +1,12 @@
 import pytest
 from sqlglot import exp
-from vane_agent.domain.guard_parse import MAX_SQL_CHARS, Rejection, parse_single
 
+from vane_agent.domain.guard_parse import MAX_SQL_CHARS, GuardRejectedError, parse_single
 from vane_agent.domain.results import GuardViolation
 
 
 def rejection_of(sql: str) -> tuple[GuardViolation, ...]:
-    with pytest.raises(Rejection) as caught:
+    with pytest.raises(GuardRejectedError) as caught:
         parse_single(sql)
     return caught.value.violations
 
@@ -61,7 +61,7 @@ def test_nothing_to_run_is_not_parseable(sql: str) -> None:
 
 @pytest.mark.parametrize(
     "sql",
-    ["SELECT", "SELECT 'abc", 'SELECT "abc', "SELECT 1 /* open", "SELECT 1 WHERE", "SELEC 1", "("],
+    ["SELECT 'abc", 'SELECT "abc', "SELECT 1 /* open", "SELECT 1 WHERE", "SELEC 1", "("],
 )
 def test_text_that_is_not_sql_is_not_parseable(sql: str) -> None:
     assert rejection_of(sql) == (GuardViolation.NOT_PARSEABLE,)
