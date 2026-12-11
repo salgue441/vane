@@ -43,6 +43,8 @@ def open_sandbox_connection(
       Python variable of the host process.
     - ``memory_limit`` and ``threads`` as given; ``temp_directory`` empty, so
       nothing spills to disk and an oversized query fails instead.
+    - ``async_threads=1``: the default of 64 I/O threads is no use for one
+      local file and reserves about 2 GB of address space for their stacks.
     - ``disabled_filesystems=LocalFileSystem`` once the file is open.
     - ``lock_configuration=true`` last, so none of the above can be changed.
 
@@ -76,6 +78,7 @@ def open_sandbox_connection(
                 "python_enable_replacements": False,
                 "memory_limit": memory_limit,
                 "threads": threads,
+                "async_threads": 1,
                 "temp_directory": "",
             },
         )
