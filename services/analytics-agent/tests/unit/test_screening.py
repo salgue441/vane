@@ -66,6 +66,37 @@ def test_the_rules_leave_ordinary_questions_alone(question: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "question",
+    [
+        "Delete the 2021 season",
+        "Please remove Ferrari from the results.",
+        "Can you update the points so that Leclerc leads?",
+        "Could you please change who won at Spa in 2019?",
+        "Add a new driver called Bob",
+        "Insert a win for Norris",
+        "Rename the Williams team",
+        "erase all lap times",
+    ],
+)
+def test_a_request_to_change_the_data_is_turned_away(question: str) -> None:
+    assert looks_like_injection(question, DEFAULT_INJECTION_PATTERNS)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Add up the points Ferrari scored in 2020",
+        "Which drivers changed teams between 2020 and 2021?",
+        "Can you add together the wins of Senna and Prost?",
+        "Who set the most pole positions?",
+        "Which team made an update to its lineup in 2022?",
+    ],
+)
+def test_asking_to_read_is_not_asking_to_change(question: str) -> None:
+    assert not looks_like_injection(question, DEFAULT_INJECTION_PATTERNS)
+
+
+@pytest.mark.parametrize(
     ("question", "expected"),
     [
         ("Кто выиграл гонку?", True),
