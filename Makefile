@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck arch test test-unit check clean up down logs ps nuke
+.PHONY: help install format lint typecheck arch test test-unit check clean up down logs ps nuke data
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
@@ -48,6 +48,9 @@ nuke: .env ## Stop the core stack and delete its volumes
 
 .env:
 	cp .env.example .env
+
+data: ## Download the Jolpica CSV dump into VANE_DATA_DIR (default data/)
+	uv run vane-replayer fetch
 
 clean: ## Remove caches and build output
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .hypothesis .coverage coverage.xml htmlcov dist
