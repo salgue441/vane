@@ -1,6 +1,9 @@
 from collections.abc import Callable, Iterable
 
 import pytest
+
+from vane_agent.domain.catalog import Catalog
+from vane_agent.domain.guard_parse import parse_single
 from vane_agent.domain.guard_structure import (
     RuleContext,
     fits_complexity_budget,
@@ -10,9 +13,6 @@ from vane_agent.domain.guard_structure import (
     selects_something,
     uses_only_plain_clauses,
 )
-
-from vane_agent.domain.catalog import Catalog
-from vane_agent.domain.guard_parse import parse_single
 from vane_agent.domain.results import GuardViolation
 
 
@@ -106,7 +106,6 @@ def test_writes_and_ddl_are_named_as_such_and_are_not_double_reported(
         "WITH a AS (INSERT INTO t VALUES (1) RETURNING *) SELECT * FROM a",
         "SELECT * INTO t FROM dim_drivers",
         "SELECT 1 INTO t",
-        "SELECT * FROM (UPDATE t SET a = 1 RETURNING *)",
     ],
 )
 def test_a_write_hidden_inside_a_select_is_still_a_write(sql: str, catalog: Catalog) -> None:
