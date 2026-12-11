@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from vane_models.app.settings import ModelsSettings, ModelSection
+from vane_models.app.settings import ModelSection, ModelsSettings
 
 VALID = {
     "chat": {"provider": "ollama", "model": "test-model"},
@@ -45,7 +45,9 @@ def test_base_url_must_be_http(url: str) -> None:
 
 
 def test_base_url_trailing_slash_is_removed() -> None:
-    section = ModelSection.model_validate({"provider": "p", "model": "m", "base_url": "http://h/v1/"})
+    section = ModelSection.model_validate(
+        {"provider": "p", "model": "m", "base_url": "http://h/v1/"}
+    )
     assert section.base_url == "http://h/v1"
 
 

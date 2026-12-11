@@ -36,12 +36,12 @@ class InMemoryUsageRecorder:
             self._events.append(event)
 
     def events(self) -> list[UsageEvent]:
-        """A copy of the recorded events, oldest first."""
+        """Return a copy of the recorded events, oldest first."""
         with self._lock:
             return list(self._events)
 
     def totals(self) -> UsageTotals:
-        """Sums over everything recorded since creation or the last drain."""
+        """Return sums over everything recorded since creation or the last drain."""
         return _sum(self.events())
 
     def drain(self) -> UsageTotals:

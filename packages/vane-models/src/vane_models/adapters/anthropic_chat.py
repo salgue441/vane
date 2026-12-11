@@ -8,7 +8,7 @@ only from the environment and never logged.
 
 import time
 from collections.abc import Callable, Mapping
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import anthropic
 
@@ -51,7 +51,7 @@ class MessagesClient(Protocol):
 
 def create_client(
     env: Mapping[str, str], *, timeout_seconds: float, base_url: str | None = None
-) -> anthropic.Anthropic:
+) -> MessagesClient:
     """Build an SDK client from the environment, with SDK retries disabled.
 
     Retrying is a decorator concern, so the SDK is told not to retry itself.
@@ -63,9 +63,11 @@ def create_client(
     api_key = env.get(API_KEY_ENV)
     if not api_key:
         raise ValueError(f"{API_KEY_ENV} is not set")
-    return anthropic.Anthropic(
+    client = anthropic.Anthropic(
         api_key=api_key, timeout=timeout_seconds, max_retries=0, base_url=base_url
     )
+    # The SDK's overloaded ``create`` cannot be expressed by the structural protocol.
+    return cast("MessagesClient", client)
 
 
 class AnthropicChatModel:

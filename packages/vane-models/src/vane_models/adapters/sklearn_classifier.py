@@ -63,7 +63,7 @@ class SklearnTextClassifier:
             raise ValueError(
                 f"model expects dimension {model.features}, embedder gives {embedder.dimension}"
             )
-        classifier._model = model  # noqa: SLF001 - same class
+        classifier._model = model
         return classifier
 
     @property

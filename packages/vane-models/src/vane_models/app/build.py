@@ -1,17 +1,14 @@
 """Builds ports from settings, with cross-cutting decorators applied."""
 
-import random
-import time
 from decimal import Decimal
 
 from vane_models.app.metered import MeteredChatModel
 from vane_models.app.registry import Environment, ProviderRegistry
 from vane_models.app.retry import (
-    Random01,
     RetryingChatModel,
     RetryingEmbedder,
     RetryPolicy,
-    Sleeper,
+    RetryRuntime,
 )
 from vane_models.app.settings import ModelsSettings, RetrySettings
 from vane_models.app.usage import CostingRecorder
@@ -29,8 +26,7 @@ def build_chat_model(
     env: Environment,
     *,
     recorder: UsageRecorder | None = None,
-    sleep: Sleeper = time.sleep,
-    rng: Random01 = random.random,
+    runtime: RetryRuntime = RetryRuntime(),  # noqa: B008 - frozen, shared default
 ) -> ChatModel:
     """Build the configured chat model wrapped in metering (optional) and retries.
 
@@ -41,8 +37,7 @@ def build_chat_model(
         registry: Where providers are looked up.
         env: Environment variables, the home of secrets.
         recorder: Receives one event per attempt when given.
-        sleep: Backoff sleeper, injectable for tests.
-        rng: Jitter source returning floats in [0, 1).
+        runtime: Sleep and jitter functions, injectable for tests.
 
     Raises:
         UnknownProviderError: The provider is not registered.
@@ -54,7 +49,7 @@ def build_chat_model(
         model = MeteredChatModel(
             model, costing, model=settings.chat.model, provider=settings.chat.provider
         )
-    return RetryingChatModel(model, _policy(settings.retry), sleep=sleep, rng=rng)
+    return RetryingChatModel(model, _policy(settings.retry), sleep=runtime.sleep, rng=runtime.rng)
 
 
 def build_embedder(
@@ -62,12 +57,11 @@ def build_embedder(
     registry: ProviderRegistry,
     env: Environment,
     *,
-    sleep: Sleeper = time.sleep,
-    rng: Random01 = random.random,
+    runtime: RetryRuntime = RetryRuntime(),  # noqa: B008 - frozen, shared default
 ) -> Embedder:
     """Build the configured embedder wrapped in retries."""
     embedder = registry.create_embedder(settings.embedder, env)
-    return RetryingEmbedder(embedder, _policy(settings.retry), sleep=sleep, rng=rng)
+    return RetryingEmbedder(embedder, _policy(settings.retry), sleep=runtime.sleep, rng=runtime.rng)
 
 
 def build_classifier(

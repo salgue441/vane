@@ -7,14 +7,11 @@ from typing import Protocol
 
 from vane_config.domain.settings import Settings
 from vane_config.domain.store import SettingsStore
-from vane_models.app.build import build_chat_model, build_embedder
-from vane_models.app.registry import Environment, ProviderRegistry
 from vane_models.app.settings import ModelsSettings
 from vane_models.domain.chat import ChatRequest, ChatResult
 from vane_models.domain.embedding import Embedding
 from vane_models.ports.chat import ChatModel
 from vane_models.ports.embedder import Embedder
-from vane_models.ports.usage import UsageRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -106,18 +103,19 @@ def bind_to_store[T: Settings, S, P](
 def bind_chat_to_store[T: Settings](
     store: SettingsStore[T],
     target: SwappableChatModel,
-    registry: ProviderRegistry,
-    env: Environment,
+    build: Callable[[ModelsSettings], ChatModel],
     *,
     select: Callable[[T], ModelsSettings],
-    recorder: UsageRecorder | None = None,
 ) -> Callable[[], None]:
-    """Keep ``target`` in step with the chat, retry and price settings."""
+    """Keep ``target`` in step with the chat, retry and price settings.
+
+    ``build`` is typically ``lambda m: build_chat_model(m, registry, env)``.
+    """
     return bind_to_store(
         store,
         target,
         select=select,
-        build=lambda models: build_chat_model(models, registry, env, recorder=recorder),
+        build=build,
         key=lambda models: (models.chat, models.retry, models.prices),
     )
 
@@ -125,8 +123,7 @@ def bind_chat_to_store[T: Settings](
 def bind_embedder_to_store[T: Settings](
     store: SettingsStore[T],
     target: SwappableEmbedder,
-    registry: ProviderRegistry,
-    env: Environment,
+    build: Callable[[ModelsSettings], Embedder],
     *,
     select: Callable[[T], ModelsSettings],
 ) -> Callable[[], None]:
@@ -135,6 +132,6 @@ def bind_embedder_to_store[T: Settings](
         store,
         target,
         select=select,
-        build=lambda models: build_embedder(models, registry, env),
+        build=build,
         key=lambda models: (models.embedder, models.retry),
     )

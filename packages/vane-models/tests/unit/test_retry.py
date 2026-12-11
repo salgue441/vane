@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import pytest
 
 from vane_models.app.retry import RetryingChatModel, RetryingEmbedder, RetryPolicy
@@ -57,7 +59,7 @@ def test_retries_retryable_errors_with_exponential_backoff() -> None:
 
 def test_delay_is_capped() -> None:
     sleeper = _Sleeper()
-    errors: list[str | Exception] = [ProviderUnavailableError("x")] * 5 + ["ok"]
+    errors: list[str | Exception] = [*[ProviderUnavailableError("x")] * 5, "ok"]
     model, _ = _retrying(errors, sleeper, max_attempts=6, max_delay_seconds=3.0)
     model.complete(REQUEST)
     assert sleeper.delays == [1.0, 2.0, 3.0, 3.0, 3.0]
@@ -93,7 +95,11 @@ def test_does_not_retry_non_retryable_errors(error: Exception) -> None:
 def test_honours_retry_after_up_to_the_cap() -> None:
     sleeper = _Sleeper()
     model, _ = _retrying(
-        [ProviderRateLimitedError("x", retry_after=7.0), ProviderRateLimitedError("y", retry_after=99.0), "ok"],
+        [
+            ProviderRateLimitedError("x", retry_after=7.0),
+            ProviderRateLimitedError("y", retry_after=99.0),
+            "ok",
+        ],
         sleeper,
     )
     model.complete(REQUEST)
@@ -112,7 +118,7 @@ class _FlakyEmbedder:
         self.failures = failures
         self.calls = 0
 
-    def embed(self, texts: list[str]) -> list[Embedding]:
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
         self.calls += 1
         if self.calls <= self.failures:
             raise ProviderUnavailableError("down")

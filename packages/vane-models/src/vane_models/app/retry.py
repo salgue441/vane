@@ -1,5 +1,6 @@
 """Retry decorators for ports whose calls can fail transiently."""
 
+import math
 import random
 import time
 from collections.abc import Callable, Sequence
@@ -43,7 +44,7 @@ class RetryPolicy:
         Full jitter: a random share of the exponential ceiling. A provider's
         ``retry_after`` is a floor, still bounded by ``max_delay_seconds``.
         """
-        ceiling = min(self.max_delay_seconds, self.base_delay_seconds * 2 ** (attempt - 1))
+        ceiling = min(self.max_delay_seconds, self.base_delay_seconds * math.pow(2.0, attempt - 1))
         wait = jitter * ceiling
         if isinstance(error, ProviderRateLimitedError) and error.retry_after is not None:
             wait = max(wait, error.retry_after)
@@ -60,6 +61,20 @@ def _run[T](call: Callable[[], T], policy: RetryPolicy, sleep: Sleeper, rng: Ran
                 raise
             sleep(policy.delay(attempt, error, rng()))
             attempt += 1
+
+
+@dataclass(frozen=True, slots=True)
+class RetryRuntime:
+    """The clock-and-dice side of retrying, replaceable in tests.
+
+    Attributes:
+        sleep: Waits for the given number of seconds.
+        rng: Returns a float in [0, 1) used as jitter.
+
+    """
+
+    sleep: Sleeper = time.sleep
+    rng: Random01 = random.random
 
 
 class RetryingChatModel:

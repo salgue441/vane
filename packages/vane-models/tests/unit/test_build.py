@@ -4,8 +4,8 @@ from decimal import Decimal
 import pytest
 
 from vane_models.adapters.hashing_embedder import HashingEmbedder
-from vane_models.adapters.rules_classifier import RulesClassifier
 from vane_models.adapters.robust_zscore import RobustZScoreDetector
+from vane_models.adapters.rules_classifier import RulesClassifier
 from vane_models.app.build import (
     build_chat_model,
     build_classifier,
@@ -13,6 +13,7 @@ from vane_models.app.build import (
     build_embedder,
 )
 from vane_models.app.registry import ProviderRegistry
+from vane_models.app.retry import RetryRuntime
 from vane_models.app.settings import ModelSection, ModelsSettings
 from vane_models.app.usage import InMemoryUsageRecorder
 from vane_models.domain.chat import ChatRequest, ChatResult, FinishReason, Message, Role, Usage
@@ -30,8 +31,10 @@ class ToyChat:
         self._model = model
         self._greeting = greeting
 
-    def complete(self, request: ChatRequest) -> ChatResult:
-        return ChatResult(self._greeting, Usage(1000, 500), self._model, "toy", 1.0, FinishReason.STOP)
+    def complete(self, _request: ChatRequest) -> ChatResult:
+        return ChatResult(
+            self._greeting, Usage(1000, 500), self._model, "toy", 1.0, FinishReason.STOP
+        )
 
 
 def _toy_factory(section: ModelSection, env: Mapping[str, str]) -> ChatModel:
@@ -49,11 +52,11 @@ def _settings(**extra: object) -> ModelsSettings:
 def _registry() -> ProviderRegistry:
     registry = ProviderRegistry()
     registry.register_chat("toy", _toy_factory)
-    registry.register_embedder("emb", lambda s, e: HashingEmbedder(8))
+    registry.register_embedder("emb", lambda _s, _e: HashingEmbedder(8))
     registry.register_classifier(
-        "rules", lambda s, e, emb: RulesClassifier([], default_label=s.model or "d")
+        "rules", lambda s, _e, _emb: RulesClassifier([], default_label=s.model or "d")
     )
-    registry.register_detector("zscore", lambda s, e: RobustZScoreDetector())
+    registry.register_detector("zscore", lambda _s, _e: RobustZScoreDetector())
     return registry
 
 
@@ -64,7 +67,9 @@ def test_a_provider_registered_by_the_caller_is_selected_by_configuration() -> N
 
 def test_factories_see_the_environment() -> None:
     settings = _settings(chat={"provider": "toy", "model": "t"})
-    assert build_chat_model(settings, _registry(), {"GREETING": "env"}).complete(REQUEST).text == "env"
+    assert (
+        build_chat_model(settings, _registry(), {"GREETING": "env"}).complete(REQUEST).text == "env"
+    )
 
 
 def test_calls_are_metered_and_priced_when_a_recorder_is_given() -> None:
@@ -84,11 +89,15 @@ def test_unlisted_models_cost_zero() -> None:
 
 def test_retry_settings_apply() -> None:
     registry = ProviderRegistry()
-    scripted = ScriptedChatModel([ProviderUnavailableError("x"), ProviderUnavailableError("y"), "ok"])
-    registry.register_chat("toy", lambda s, e: scripted)
+    scripted = ScriptedChatModel(
+        [ProviderUnavailableError("x"), ProviderUnavailableError("y"), "ok"]
+    )
+    registry.register_chat("toy", lambda _s, _e: scripted)
     delays: list[float] = []
     settings = _settings(retry={"max_attempts": 3, "base_delay_seconds": 1, "max_delay_seconds": 5})
-    model = build_chat_model(settings, registry, {}, sleep=delays.append, rng=lambda: 1.0)
+    model = build_chat_model(
+        settings, registry, {}, runtime=RetryRuntime(delays.append, lambda: 1.0)
+    )
     assert model.complete(REQUEST).text == "ok"
     assert delays == [1.0, 2.0]
 
@@ -96,9 +105,15 @@ def test_retry_settings_apply() -> None:
 def test_failed_calls_are_metered_once_per_attempt() -> None:
     registry = ProviderRegistry()
     scripted = ScriptedChatModel([ProviderUnavailableError("x"), "ok"])
-    registry.register_chat("toy", lambda s, e: scripted)
+    registry.register_chat("toy", lambda _s, _e: scripted)
     recorder = InMemoryUsageRecorder()
-    build_chat_model(_settings(), registry, {}, recorder=recorder, sleep=lambda _: None).complete(REQUEST)
+    build_chat_model(
+        _settings(),
+        registry,
+        {},
+        recorder=recorder,
+        runtime=RetryRuntime(lambda _: None, lambda: 0.0),
+    ).complete(REQUEST)
     assert [e.error for e in recorder.events()] == ["ProviderUnavailableError", None]
 
 

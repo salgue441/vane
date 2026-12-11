@@ -45,7 +45,9 @@ class MeteredChatModel:
         except Exception as error:
             latency_ms = (self._clock() - started) * 1000.0
             self._recorder.record(
-                UsageEvent(self._provider, self._model, Usage(0, 0), latency_ms, type(error).__name__)
+                UsageEvent(
+                    self._provider, self._model, Usage(0, 0), latency_ms, type(error).__name__
+                )
             )
             raise
         self._recorder.record(

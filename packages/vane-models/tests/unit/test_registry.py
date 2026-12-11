@@ -9,14 +9,14 @@ from vane_models.ports.chat import ChatModel
 from vane_models.testing import ScriptedChatModel
 
 
-def _chat(section: ModelSection, env: Mapping[str, str]) -> ChatModel:
+def _chat(section: ModelSection, _env: Mapping[str, str]) -> ChatModel:
     return ScriptedChatModel(model=section.model)
 
 
 def _registry() -> ProviderRegistry:
     registry = ProviderRegistry()
     registry.register_chat("alpha", _chat)
-    registry.register_embedder("emb", lambda s, e: _EMB)  # type: ignore[arg-type,return-value]
+    registry.register_embedder("emb", lambda _s, _e: _EMB)  # type: ignore[arg-type,return-value]
     return registry
 
 
@@ -38,8 +38,13 @@ def test_creates_through_the_registered_factory() -> None:
 
 def test_factories_receive_the_section_and_environment() -> None:
     seen: list[tuple[ModelSection, Mapping[str, str]]] = []
+
+    def spy(section: ModelSection, env: Mapping[str, str]) -> ChatModel:
+        seen.append((section, env))
+        return ScriptedChatModel()
+
     registry = ProviderRegistry()
-    registry.register_chat("spy", lambda s, e: (seen.append((s, e)), ScriptedChatModel())[1])
+    registry.register_chat("spy", spy)
     section = ModelSection(provider="spy", model="m")
     registry.create_chat(section, {"K": "v"})
     assert seen == [(section, {"K": "v"})]
@@ -85,8 +90,8 @@ def test_optional_sections_are_checked_when_present() -> None:
     model = models_settings_for(registry)
     with pytest.raises(ValidationError, match="classifier provider 'x'"):
         model.model_validate(_settings() | {"classifier": {"provider": "x"}})
-    registry.register_classifier("rules", lambda s, e, emb: None)  # type: ignore[arg-type,return-value]
-    registry.register_detector("det", lambda s, e: None)  # type: ignore[arg-type,return-value]
+    registry.register_classifier("rules", lambda _s, _e, _emb: None)  # type: ignore[arg-type,return-value]
+    registry.register_detector("det", lambda _s, _e: None)  # type: ignore[arg-type,return-value]
     parsed = model.model_validate(
         _settings() | {"classifier": {"provider": "rules"}, "anomaly": {"provider": "det"}}
     )

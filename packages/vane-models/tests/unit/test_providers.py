@@ -30,7 +30,7 @@ def test_registers_every_documented_provider() -> None:
 
 def test_each_call_returns_an_independent_registry() -> None:
     first = default_registry()
-    first.register_chat("extra", lambda s, e: None)  # type: ignore[arg-type,return-value]
+    first.register_chat("extra", lambda _s, _e: None)  # type: ignore[arg-type,return-value]
     assert "extra" not in default_registry().chat_names()
 
 
@@ -73,7 +73,7 @@ def test_anthropic_needs_the_key_from_the_environment() -> None:
 def test_anthropic_options_set_the_default_token_cap() -> None:
     section = _section("anthropic", options={"default_max_tokens": 321})
     model = default_registry().create_chat(section, {"ANTHROPIC_API_KEY": "k"})
-    assert model._default_max_tokens == 321  # type: ignore[attr-defined]  # noqa: SLF001
+    assert model._default_max_tokens == 321  # type: ignore[attr-defined]
 
 
 def test_option_types_are_checked() -> None:
@@ -119,14 +119,18 @@ def test_sklearn_classifier_loads_the_model_file(tmp_path: Path) -> None:
     trained.fit(["alpha one", "alpha two", "beta one", "beta two"], ["a", "a", "b", "b"])
     path = tmp_path / "m.npz"
     trained.save(path)
-    loaded = default_registry().create_classifier(_section("sklearn", model=str(path)), {}, embedder)
+    loaded = default_registry().create_classifier(
+        _section("sklearn", model=str(path)), {}, embedder
+    )
     assert isinstance(loaded, SklearnTextClassifier)
     assert loaded.labels == ("a", "b")
 
 
 def test_detectors() -> None:
     registry = default_registry()
-    zscore = registry.create_detector(_section("robust_zscore", model="", options={"threshold": 5}), {})
+    zscore = registry.create_detector(
+        _section("robust_zscore", model="", options={"threshold": 5}), {}
+    )
     assert isinstance(zscore, RobustZScoreDetector)
     forest = registry.create_detector(
         _section("isolation_forest", model="", options={"random_state": 3}), {}

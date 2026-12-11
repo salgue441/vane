@@ -78,19 +78,19 @@ class ProviderRegistry:
         self._detector.register(name, factory)
 
     def chat_names(self) -> list[str]:
-        """Registered chat providers, sorted."""
+        """Return the registered chat providers, sorted."""
         return self._chat.names()
 
     def embedder_names(self) -> list[str]:
-        """Registered embedder providers, sorted."""
+        """Return the registered embedder providers, sorted."""
         return self._embedder.names()
 
     def classifier_names(self) -> list[str]:
-        """Registered classifier providers, sorted."""
+        """Return the registered classifier providers, sorted."""
         return self._classifier.names()
 
     def detector_names(self) -> list[str]:
-        """Registered anomaly detector providers, sorted."""
+        """Return the registered anomaly detector providers, sorted."""
         return self._detector.names()
 
     def create_chat(self, section: ModelSection, env: Environment) -> ChatModel:
@@ -136,5 +136,7 @@ def models_settings_for(registry: ProviderRegistry) -> type[ModelsSettings]:
     validators: dict[str, Any] = {"providers_are_registered": model_validator(mode="after")(check)}
     return cast(
         "type[ModelsSettings]",
-        create_model("RegisteredModelsSettings", __base__=ModelsSettings, __validators__=validators),
+        create_model(
+            "RegisteredModelsSettings", __base__=ModelsSettings, __validators__=validators
+        ),
     )

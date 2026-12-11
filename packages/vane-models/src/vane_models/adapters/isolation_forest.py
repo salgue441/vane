@@ -63,7 +63,8 @@ class IsolationForestDetector:
         scores = -self._forest.decision_function(matrix)
         flags = self._forest.predict(matrix) == -1
         return [
-            AnomalyScore(i, float(s), bool(f)) for i, (s, f) in enumerate(zip(scores, flags, strict=True))
+            AnomalyScore(i, float(s), bool(f))
+            for i, (s, f) in enumerate(zip(scores, flags, strict=True))
         ]
 
 

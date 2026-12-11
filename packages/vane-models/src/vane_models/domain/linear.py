@@ -56,4 +56,4 @@ class LinearModel:
             raise ValueError(f"expected {self.features} features, got shape {x.shape}")
         logits = self.coef @ x + self.intercept
         exp = np.exp(logits - logits.max())
-        return exp / exp.sum()
+        return np.asarray(exp / exp.sum(), dtype=np.float64)

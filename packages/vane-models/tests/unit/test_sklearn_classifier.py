@@ -135,9 +135,14 @@ def test_load_rejects_missing_arrays(tmp_path: Path) -> None:
 
 def test_load_refuses_pickled_object_arrays(tmp_path: Path) -> None:
     path = tmp_path / "evil.npz"
-    np.savez(path, version=np.array(1), classes=np.array([{"a": 1}, {"b": 2}], dtype=object),
-             coef=np.zeros((2, 4)), intercept=np.zeros(2))
-    with pytest.raises(ValueError, match="pickle|classes"):
+    np.savez(
+        path,
+        version=np.array(1),
+        classes=np.array([{"a": 1}, {"b": 2}], dtype=object),
+        coef=np.zeros((2, 4)),
+        intercept=np.zeros(2),
+    )
+    with pytest.raises(ValueError, match=r"pickle|classes"):
         SklearnTextClassifier.load(path, HashingEmbedder(4))
 
 

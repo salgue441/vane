@@ -73,7 +73,7 @@ def _text(options: Mapping[str, object], key: str, default: str) -> str:
     return value
 
 
-def _flag(options: Mapping[str, object], key: str, default: bool) -> bool:  # noqa: FBT001
+def _flag(options: Mapping[str, object], key: str, default: bool) -> bool:
     value = options.get(key, default)
     if not isinstance(value, bool):
         raise ValueError(f"option {key!r} must be true or false")
@@ -94,7 +94,9 @@ def _bearer(section: ModelSection, env: Environment) -> dict[str, str]:
 
 
 def _ollama_chat(section: ModelSection, env: Environment) -> ChatModel:  # noqa: ARG001
-    return OllamaChatModel(section.model, http=_http(section, {}, OLLAMA_URL), options=section.options)
+    return OllamaChatModel(
+        section.model, http=_http(section, {}, OLLAMA_URL), options=section.options
+    )
 
 
 def _openai_chat(section: ModelSection, env: Environment) -> ChatModel:
@@ -102,12 +104,12 @@ def _openai_chat(section: ModelSection, env: Environment) -> ChatModel:
         section.model,
         http=_http(section, _bearer(section, env), None),
         max_tokens_field=_text(section.options, "max_tokens_field", "max_tokens"),
-        strict_schema=_flag(section.options, "strict_schema", True),  # noqa: FBT003
+        strict_schema=_flag(section.options, "strict_schema", True),
     )
 
 
 def _anthropic_chat(section: ModelSection, env: Environment) -> ChatModel:
-    from vane_models.adapters.anthropic_chat import (
+    from vane_models.adapters.anthropic_chat import (  # noqa: PLC0415 - defer the heavy SDK import
         DEFAULT_MAX_TOKENS,
         AnthropicChatModel,
         create_client,
@@ -172,7 +174,9 @@ def _sklearn_classifier(
     env: Environment,  # noqa: ARG001
     embedder: Embedder,
 ) -> TextClassifier:
-    from vane_models.adapters.sklearn_classifier import SklearnTextClassifier
+    from vane_models.adapters.sklearn_classifier import (  # noqa: PLC0415 - defer scikit-learn
+        SklearnTextClassifier,
+    )
 
     return SklearnTextClassifier.load(Path(section.model), embedder)
 
@@ -185,7 +189,9 @@ def _robust_zscore(section: ModelSection, env: Environment) -> AnomalyDetector: 
 
 
 def _isolation_forest(section: ModelSection, env: Environment) -> AnomalyDetector:  # noqa: ARG001
-    from vane_models.adapters.isolation_forest import IsolationForestDetector
+    from vane_models.adapters.isolation_forest import (  # noqa: PLC0415 - defer scikit-learn
+        IsolationForestDetector,
+    )
 
     contamination = section.options.get("contamination", "auto")
     if not isinstance(contamination, str | float | int) or isinstance(contamination, bool):

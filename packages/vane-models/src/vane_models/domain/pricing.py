@@ -35,7 +35,7 @@ class PriceTable:
 
     @staticmethod
     def key(provider: str, model: str) -> str:
-        """The lookup key for a provider and model."""
+        """Return the lookup key for a provider and model."""
         return f"{provider}/{model}"
 
     def cost(self, provider: str, model: str, usage: Usage) -> Decimal:

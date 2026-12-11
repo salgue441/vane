@@ -8,6 +8,7 @@ from vane_config.domain.settings import Settings
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
 from vane_models.adapters.hashing_embedder import HashingEmbedder
+from vane_models.app.build import build_chat_model, build_embedder
 from vane_models.app.registry import ProviderRegistry
 from vane_models.app.settings import ModelSection, ModelsSettings
 from vane_models.app.swap import (
@@ -46,12 +47,13 @@ class _Env:
         self.registry = ProviderRegistry()
         self.registry.register_chat("named", self._chat)
         self.registry.register_embedder(
-            "hash", lambda s, e: HashingEmbedder(int(s.options["dimension"]))  # type: ignore[call-overload]
+            "hash",
+            lambda s, _e: HashingEmbedder(int(s.options["dimension"])),  # type: ignore[call-overload]
         )
 
-    def _chat(self, section: ModelSection, env: Mapping[str, str]) -> ChatModel:
+    def _chat(self, section: ModelSection, _env: Mapping[str, str]) -> ChatModel:
         self.builds += 1
-        return ScriptedChatModel(responder=lambda r: section.model)
+        return ScriptedChatModel(responder=lambda _r: section.model)
 
 
 def _store(source: StubSource) -> SettingsStore[ServiceSettings]:
@@ -59,10 +61,13 @@ def _store(source: StubSource) -> SettingsStore[ServiceSettings]:
 
 
 def _chat(store: SettingsStore[ServiceSettings], env: _Env) -> SwappableChatModel:
-    from vane_models.app.build import build_chat_model
-
     swappable = SwappableChatModel(build_chat_model(store.current().models, env.registry, {}))
-    bind_chat_to_store(store, swappable, env.registry, {}, select=lambda s: s.models)
+    bind_chat_to_store(
+        store,
+        swappable,
+        lambda models: build_chat_model(models, env.registry, {}),
+        select=lambda s: s.models,
+    )
     return swappable
 
 
@@ -137,7 +142,7 @@ def test_concurrent_calls_and_swaps_never_fail() -> None:
         try:
             while not stop.is_set():
                 seen.add(swappable.complete(REQUEST).text)
-        except BaseException as error:  # noqa: BLE001 - collected and asserted below
+        except BaseException as error:
             failures.append(error)
 
     threads = [threading.Thread(target=caller) for _ in range(6)]
@@ -156,10 +161,13 @@ def test_concurrent_calls_and_swaps_never_fail() -> None:
 def test_embedder_is_swapped_when_its_section_changes() -> None:
     source, env = StubSource(_raw(dimension=8)), _Env()
     store = _store(source)
-    from vane_models.app.build import build_embedder
-
     embedder = SwappableEmbedder(build_embedder(store.current().models, env.registry, {}))
-    bind_embedder_to_store(store, embedder, env.registry, {}, select=lambda s: s.models)
+    bind_embedder_to_store(
+        store,
+        embedder,
+        lambda models: build_embedder(models, env.registry, {}),
+        select=lambda s: s.models,
+    )
     assert embedder.dimension == 8
     source.replace(_raw(dimension=16))
     store.reload()
