@@ -1,8 +1,8 @@
 import pytest
 from sqlglot import exp
-from vane_agent.domain.guard_limit import apply_limit, limits_are_plain_integers, outermost_query
 
 from vane_agent.domain.catalog import Catalog
+from vane_agent.domain.guard_limit import apply_limit, limits_are_plain_integers, outermost_query
 from vane_agent.domain.guard_parse import DIALECT, parse_single
 from vane_agent.domain.guard_structure import RuleContext
 from vane_agent.domain.results import GuardViolation
