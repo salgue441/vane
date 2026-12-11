@@ -19,6 +19,7 @@ from vane_agent.domain.prompts import (
     repair_messages,
 )
 from vane_agent.domain.results import GuardViolation
+from vane_models.app.build import price_table
 from vane_models.domain.chat import ChatRequest, Message
 from vane_models.domain.errors import ModelOutputError
 
@@ -145,7 +146,8 @@ def _ask_model(state: AgentState, deps: AgentDeps, messages: list[Message]) -> A
         reply = deps.chat.complete(request)
     except ModelOutputError as error:
         return update | _unusable(str(error)) | {"usage": usage.add_failed_call()}
-    update["usage"] = usage.add(reply)
+    prices = price_table(deps.settings.models)
+    update["usage"] = usage.add(reply, prices.quote(reply.provider, reply.model, reply.usage))
     try:
         return update | {"sql": parse_reply(reply.text), "problem": None}
     except BadReplyError as error:

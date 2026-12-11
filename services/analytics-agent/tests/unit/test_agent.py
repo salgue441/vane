@@ -4,6 +4,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -492,3 +493,27 @@ def test_an_unreachable_model_is_an_error_not_an_answer(rig: Rig) -> None:
 
     with pytest.raises(ProviderUnavailableError):
         rig.service.ask("How many race wins does each driver have?")
+
+
+def test_an_answer_carries_what_it_cost_at_the_configured_price(rig: Rig) -> None:
+    rig.settings["models"] = {
+        "chat": {"provider": "scripted", "model": "m"},
+        "embedder": {"provider": "hashing", "model": "m"},
+        "prices": {"scripted/scripted": {"input_per_mtok": "2", "output_per_mtok": "10"}},
+    }
+    rig.script(reply("SELECT nope FROM dim_drivers"), reply(WINS))
+
+    usage = rig.service.ask("How many race wins does each driver have?").answer.usage
+
+    assert usage.calls == 2
+    assert usage.cost == Decimal(2 * usage.input_tokens + 10 * usage.output_tokens) / 1_000_000
+    assert usage.cost > 0
+
+
+def test_a_model_without_a_price_has_an_unknown_cost_not_a_zero_one(rig: Rig) -> None:
+    rig.script(reply(WINS))
+
+    usage = rig.service.ask("How many race wins does each driver have?").answer.usage
+
+    assert (usage.calls, usage.cost) == (1, None)
+    assert usage.input_tokens > 0

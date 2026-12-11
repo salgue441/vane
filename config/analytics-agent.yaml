@@ -13,6 +13,10 @@ models:
     timeout_seconds: 60
   retry:
     max_attempts: 2
+  # Price per million tokens, keyed provider/model as the provider names them.
+  # A model without an entry has an unknown cost in answers and eval reports.
+  # prices:
+  #   openai_compatible/some-model: {input_per_mtok: "1.00", output_per_mtok: "4.00"}
 # The two models that screen a question: any vane-models classifier provider
 # (sklearn | rules). sklearn with no model file is trained from the labelled
 # examples when first needed.

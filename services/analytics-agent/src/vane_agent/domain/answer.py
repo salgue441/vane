@@ -1,6 +1,7 @@
 """What the agent gives back for a question."""
 
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from enum import StrEnum
 
 from vane_agent.domain.results import QueryResult
@@ -52,25 +53,45 @@ class Clarification:
 
 @dataclass(frozen=True, slots=True)
 class UsageTotals:
-    """What the language model calls of one question cost."""
+    """What the language model calls of one question used.
+
+    Attributes:
+        calls: Calls made.
+        input_tokens: Prompt tokens.
+        output_tokens: Reply tokens.
+        latency_ms: Time spent in the model.
+        priced_cost: Cost of the calls that have a price.
+        unpriced_calls: Calls whose cost is unknown: the model has no
+            configured price, or the call reported no usage.
+
+    """
 
     calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: float = 0.0
+    priced_cost: Decimal = Decimal(0)
+    unpriced_calls: int = 0
 
-    def add(self, reply: ChatResult) -> "UsageTotals":
-        """Return the totals including one completed call."""
+    @property
+    def cost(self) -> Decimal | None:
+        """Cost of every call, or None when any of them is unknown."""
+        return None if self.unpriced_calls else self.priced_cost
+
+    def add(self, reply: ChatResult, cost: Decimal | None) -> "UsageTotals":
+        """Return the totals including one completed call and its cost, if known."""
         return UsageTotals(
             self.calls + 1,
             self.input_tokens + reply.usage.input_tokens,
             self.output_tokens + reply.usage.output_tokens,
             self.latency_ms + reply.latency_ms,
+            self.priced_cost + (cost or Decimal(0)),
+            self.unpriced_calls + (cost is None),
         )
 
     def add_failed_call(self) -> "UsageTotals":
         """Return the totals including a call whose reply was unusable."""
-        return replace(self, calls=self.calls + 1)
+        return replace(self, calls=self.calls + 1, unpriced_calls=self.unpriced_calls + 1)
 
 
 @dataclass(frozen=True, slots=True)

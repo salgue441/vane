@@ -232,6 +232,7 @@ def answer_body(outcome: Outcome) -> dict[str, Any]:
             "input_tokens": answer.usage.input_tokens,
             "output_tokens": answer.usage.output_tokens,
             "latency_ms": answer.usage.latency_ms,
+            "cost": None if answer.usage.cost is None else format(answer.usage.cost, "f"),
         },
     }
 

@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from vane_agent.adapters.http_api import create_app, json_value
+from vane_agent.adapters.http_api import answer_body, create_app, json_value
 from vane_agent.app.service import Outcome, UnknownOptionError, UnknownQueryError
 from vane_agent.domain.answer import (
     Answer,
@@ -30,7 +30,7 @@ ANSWER = Answer(
     caveats=(Caveat.STALE_DATA,),
     attempts=2,
     snapshot_run_id="run",
-    usage=UsageTotals(2, 10, 4, 3.0),
+    usage=UsageTotals(2, 10, 4, 3.0, priced_cost=Decimal("0.000060")),
 )
 BACK = Answer(
     Route.CLARIFY,
@@ -93,7 +93,13 @@ def test_a_question_gets_an_answer(client: TestClient, agent: FakeAgent) -> None
         "attempts": 2,
         "snapshot_run_id": "run",
         "clarification": None,
-        "usage": {"calls": 2, "input_tokens": 10, "output_tokens": 4, "latency_ms": 3.0},
+        "usage": {
+            "calls": 2,
+            "input_tokens": 10,
+            "output_tokens": 4,
+            "latency_ms": 3.0,
+            "cost": "0.000060",
+        },
     }
     assert agent.asked == ["Who won?"]
 
@@ -236,3 +242,9 @@ def test_a_strange_request_id_is_replaced(client: TestClient) -> None:
 def test_every_value_duckdb_returns_becomes_json(value: object, expected: object) -> None:
     assert json_value(value) == expected
     json.dumps(json_value(value), allow_nan=False)
+
+
+def test_an_unknown_cost_is_null() -> None:
+    answer = Answer(Route.ANSWER, "t", usage=UsageTotals(1, 10, 4, 3.0, unpriced_calls=1))
+
+    assert answer_body(Outcome("q", answer))["usage"]["cost"] is None

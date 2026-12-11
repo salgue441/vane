@@ -59,6 +59,32 @@ def test_a_failure_is_admitted() -> None:
 def test_usage_adds_up() -> None:
     reply = ChatResult("x", Usage(10, 2), "m", "p", 5.0, FinishReason.STOP)
 
-    totals = UsageTotals().add(reply).add(reply).add_failed_call()
+    totals = UsageTotals().add(reply, Decimal("0.5")).add(reply, Decimal("0.25")).add_failed_call()
 
-    assert totals == UsageTotals(calls=3, input_tokens=20, output_tokens=4, latency_ms=10.0)
+    assert totals == UsageTotals(
+        calls=3,
+        input_tokens=20,
+        output_tokens=4,
+        latency_ms=10.0,
+        priced_cost=Decimal("0.75"),
+        unpriced_calls=1,
+    )
+
+
+def test_the_cost_is_the_sum_when_every_call_has_a_price() -> None:
+    reply = ChatResult("{}", Usage(10, 2), "m", "p", 5.0, FinishReason.STOP)
+
+    totals = UsageTotals().add(reply, Decimal("0.5")).add(reply, Decimal("0.25"))
+
+    assert totals.cost == Decimal("0.75")
+
+
+def test_the_cost_is_unknown_once_a_call_has_no_price() -> None:
+    reply = ChatResult("{}", Usage(10, 2), "m", "p", 5.0, FinishReason.STOP)
+
+    assert UsageTotals().add(reply, Decimal("0.5")).add(reply, None).cost is None
+    assert UsageTotals().add_failed_call().cost is None
+
+
+def test_no_calls_cost_nothing() -> None:
+    assert UsageTotals().cost == Decimal(0)
