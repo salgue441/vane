@@ -1,0 +1,250 @@
+# Tier 2: joins, grouping, windows and comparisons between seasons.
+
+- id: top-winners-2010s
+  tier: 2
+  split: dev
+  question: >-
+    Which three drivers won the most races from 2010 to 2019 inclusive? Give each driver and
+    their number of wins, most first.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT driver_name, count(*) AS wins FROM mart_race_results
+    WHERE season_year BETWEEN 2010 AND 2019 AND is_win
+    GROUP BY driver_name ORDER BY wins DESC LIMIT 3
+
+- id: most-winning-team-2010
+  tier: 2
+  split: holdout
+  question: Which team won the most races in 2010?
+  expect: answer
+  sql: >-
+    SELECT team_name FROM mart_race_results WHERE season_year = 2010 AND is_win
+    GROUP BY team_name ORDER BY count(*) DESC LIMIT 1
+
+- id: champions-2018-2022
+  tier: 2
+  split: holdout
+  question: Who was the drivers' champion in each season from 2018 to 2022? List them by season.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT season_year, driver_name FROM mart_driver_standings
+    WHERE season_year BETWEEN 2018 AND 2022 AND championship_position = 1
+    QUALIFY round_number = max(round_number) OVER (PARTITION BY season_year)
+    ORDER BY season_year
+
+- id: italy-2020-winner-nationality
+  tier: 2
+  split: holdout
+  question: What is the nationality of the driver who won the 2020 Italian Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT d.nationality FROM mart_race_results r JOIN dim_drivers d USING (driver_id)
+    WHERE r.season_year = 2020 AND r.race_name = 'Italian Grand Prix' AND r.is_win
+
+- id: british-wins-2019
+  tier: 2
+  split: holdout
+  question: How many races in 2019 were won by British drivers?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_race_results r JOIN dim_drivers d USING (driver_id)
+    WHERE r.season_year = 2019 AND r.is_win AND d.nationality = 'British'
+
+- id: italy-2020-localities
+  tier: 2
+  split: dev
+  question: In which towns or cities were the 2020 races that took place in Italy held?
+  expect: answer
+  sql: >-
+    SELECT c.locality FROM dim_races r JOIN dim_circuits c USING (circuit_id)
+    WHERE r.season_year = 2020 AND c.country = 'Italy' AND r.has_results
+
+- id: most-stops-race-2023
+  tier: 2
+  split: holdout
+  question: Which 2023 Grand Prix had the most pit stops in total?
+  expect: answer
+  sql: >-
+    SELECT race_name FROM mart_pit_stops WHERE season_year = 2023
+    GROUP BY race_name ORDER BY sum(stop_count) DESC LIMIT 1
+
+- id: most-dnfs-2017
+  tier: 2
+  split: dev
+  question: Which driver failed to finish the most Grands Prix in 2017?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_race_results
+    WHERE season_year = 2017 AND session_type = 'R' AND is_dnf
+    GROUP BY driver_name ORDER BY count(*) DESC LIMIT 1
+
+- id: mclaren-driver-points-2023
+  tier: 2
+  split: dev
+  question: How many points did each McLaren driver score in the 2023 season, sprints included?
+  expect: answer
+  sql: >-
+    SELECT driver_name, sum(points) FROM mart_race_results
+    WHERE season_year = 2023 AND team_name = 'McLaren' GROUP BY driver_name
+
+- id: biggest-gain-2023
+  tier: 2
+  split: dev
+  question: Which driver gained the most places in a single Grand Prix in 2023?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_race_results
+    WHERE season_year = 2023 AND session_type = 'R' AND positions_gained IS NOT NULL
+    QUALIFY rank() OVER (ORDER BY positions_gained DESC) = 1
+
+- id: wins-from-pole-2023
+  tier: 2
+  split: dev
+  question: In how many 2023 Grands Prix did the driver who took pole position win the race?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_qualifying q
+    JOIN mart_race_results r ON r.race_id = q.race_id AND r.driver_id = q.driver_id
+    WHERE q.season_year = 2023 AND q.is_pole AND r.session_type = 'R' AND r.is_win
+
+- id: italy-2022-fastest-lap-driver
+  tier: 2
+  split: dev
+  question: Which driver set the fastest lap of the 2022 Italian Grand Prix, and for which team?
+  expect: answer
+  sql: >-
+    SELECT driver_name, team_name FROM mart_lap_pace
+    WHERE season_year = 2022 AND race_name = 'Italian Grand Prix' AND session_type = 'R'
+    ORDER BY fastest_lap_ms LIMIT 1
+
+- id: title-margin-2021
+  tier: 2
+  split: dev
+  question: By how many points did the 2021 drivers' champion beat the runner-up?
+  expect: answer
+  sql: >-
+    WITH final AS (
+      SELECT championship_position, points FROM mart_driver_standings
+      WHERE season_year = 2021
+      AND round_number = (SELECT max(round_number) FROM mart_driver_standings WHERE season_year = 2021)
+    )
+    SELECT a.points - b.points FROM final a, final b
+    WHERE a.championship_position = 1 AND b.championship_position = 2
+
+- id: teams-improved-2023
+  tier: 2
+  split: dev
+  question: Which teams scored more points in 2023 than in 2022?
+  expect: answer
+  sql: >-
+    WITH season AS (
+      SELECT team_name, season_year, sum(points) AS points FROM mart_race_results
+      WHERE season_year IN (2022, 2023) GROUP BY team_name, season_year
+    )
+    SELECT n.team_name FROM season n JOIN season p USING (team_name)
+    WHERE n.season_year = 2023 AND p.season_year = 2022 AND n.points > p.points
+
+- id: champion-and-team-2009
+  tier: 2
+  split: holdout
+  question: Who won the 2009 drivers' championship, and which team did they drive for?
+  expect: answer
+  sql: >-
+    SELECT driver_name, team_name FROM mart_driver_standings
+    WHERE season_year = 2009 AND championship_position = 1
+    ORDER BY round_number DESC LIMIT 1
+
+- id: distinct-winners-2012
+  tier: 2
+  split: dev
+  question: How many different drivers won a race in 2012?
+  expect: answer
+  sql: >-
+    SELECT count(DISTINCT driver_id) FROM mart_race_results WHERE season_year = 2012 AND is_win
+
+- id: norris-average-finish-2024
+  tier: 2
+  split: dev
+  question: What was Lando Norris's average finishing position in the 2024 Grands Prix?
+  expect: answer
+  sql: >-
+    SELECT avg(finish_position) FROM mart_race_results
+    WHERE season_year = 2024 AND session_type = 'R' AND driver_name = 'Lando Norris'
+
+- id: wins-per-team-2021
+  tier: 2
+  split: holdout
+  question: How many races did each team that won at least once win in 2021?
+  expect: answer
+  sql: >-
+    SELECT team_name, count(*) FROM mart_race_results
+    WHERE season_year = 2021 AND is_win GROUP BY team_name
+
+- id: winning-nationalities
+  tier: 2
+  split: dev
+  question: >-
+    Up to the end of the 2020 season, which three driver nationalities had won the most races?
+    List them, most wins first.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT d.nationality FROM mart_race_results r JOIN dim_drivers d USING (driver_id)
+    WHERE r.is_win AND r.season_year <= 2020
+    GROUP BY d.nationality ORDER BY count(*) DESC LIMIT 3
+
+- id: most-laps-2023
+  tier: 2
+  split: dev
+  question: >-
+    Which three drivers completed the most laps in 2023 Grands Prix? Give the drivers and their
+    lap totals, most first.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT driver_name, sum(laps_completed) AS laps FROM mart_race_results
+    WHERE season_year = 2023 AND session_type = 'R'
+    GROUP BY driver_name ORDER BY laps DESC LIMIT 3
+
+- id: alonso-average-qualifying-2023
+  tier: 2
+  split: dev
+  question: What was Fernando Alonso's average qualifying position in 2023?
+  expect: answer
+  sql: >-
+    SELECT avg(classification_position) FROM mart_qualifying
+    WHERE season_year = 2023 AND driver_name = 'Fernando Alonso'
+
+- id: one-two-finishes-2023
+  tier: 2
+  split: holdout
+  question: In how many 2023 Grands Prix did one team take both first and second place?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_race_results a
+    JOIN mart_race_results b ON a.session_id = b.session_id AND a.team_id = b.team_id
+    WHERE a.season_year = 2023 AND a.session_type = 'R'
+    AND a.finish_position = 1 AND b.finish_position = 2
+
+- id: monza-winners
+  tier: 2
+  split: dev
+  question: Who won at Monza in each season from 2019 to 2023? List the season and the winner in order.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT r.season_year, r.driver_name FROM mart_race_results r
+    JOIN dim_circuits c USING (circuit_id)
+    WHERE c.locality = 'Monza' AND r.is_win AND r.season_year BETWEEN 2019 AND 2023
+    ORDER BY r.season_year
+
+- id: fastest-pit-stop-team-2023
+  tier: 2
+  split: dev
+  question: Which team made the single quickest pit stop of the 2023 season?
+  expect: answer
+  sql: >-
+    SELECT team_name FROM mart_pit_stops WHERE season_year = 2023
+    ORDER BY fastest_duration_ms LIMIT 1

@@ -1,0 +1,207 @@
+# Tier 1: one table is enough. Reference queries run on a snapshot of the full
+# Jolpica dump; every question is about a finished season, so a newer dump does
+# not change the answer.
+
+- id: british-drivers
+  tier: 1
+  split: dev
+  question: How many drivers in the data are British?
+  expect: answer
+  sql: SELECT count(*) FROM dim_drivers WHERE nationality = 'British'
+
+- id: italian-circuits
+  tier: 1
+  split: dev
+  question: How many circuits are in Italy?
+  expect: answer
+  sql: SELECT count(*) FROM dim_circuits WHERE country = 'Italy'
+
+- id: races-in-2023
+  tier: 1
+  split: dev
+  question: How many Grands Prix were run in the 2023 season?
+  expect: answer
+  sql: SELECT count(*) FROM dim_races WHERE season_year = 2023 AND has_results
+
+- id: monaco-2019-circuit
+  tier: 1
+  split: dev
+  question: At which circuit was the 2019 Monaco Grand Prix held?
+  expect: answer
+  sql: SELECT circuit_name FROM dim_races WHERE season_year = 2019 AND race_name = 'Monaco Grand Prix'
+
+- id: japan-2022-date
+  tier: 1
+  split: dev
+  question: On what date was the 2022 Japanese Grand Prix?
+  expect: answer
+  sql: SELECT race_date FROM dim_races WHERE season_year = 2022 AND race_name = 'Japanese Grand Prix'
+
+- id: italy-2023-winner
+  tier: 1
+  split: holdout
+  question: Who won the 2023 Italian Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_race_results
+    WHERE season_year = 2023 AND race_name = 'Italian Grand Prix' AND is_win
+
+- id: british-2022-podium
+  tier: 1
+  split: dev
+  question: Who finished on the podium of the 2022 British Grand Prix? List them in finishing order.
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT driver_name FROM mart_race_results
+    WHERE season_year = 2022 AND race_name = 'British Grand Prix' AND is_podium
+    ORDER BY finish_position
+
+- id: verstappen-wins-2023
+  tier: 1
+  split: dev
+  question: How many races did Max Verstappen win in 2023?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_race_results
+    WHERE season_year = 2023 AND driver_name = 'Max Verstappen' AND is_win
+
+- id: hamilton-podiums-2019
+  tier: 1
+  split: holdout
+  question: How many podium finishes did Lewis Hamilton have in 2019?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_race_results
+    WHERE season_year = 2019 AND driver_name = 'Lewis Hamilton' AND is_podium
+
+- id: monaco-2021-pole
+  tier: 1
+  split: holdout
+  question: Who took pole position for the 2021 Monaco Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_qualifying
+    WHERE season_year = 2021 AND race_name = 'Monaco Grand Prix' AND is_pole
+
+- id: leclerc-poles-2022
+  tier: 1
+  split: dev
+  question: How many pole positions did Charles Leclerc take in 2022?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_qualifying
+    WHERE season_year = 2022 AND driver_name = 'Charles Leclerc' AND is_pole
+
+- id: leader-2021-round-10
+  tier: 1
+  split: holdout
+  question: Who was leading the drivers' championship after round 10 of the 2021 season?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_driver_standings
+    WHERE season_year = 2021 AND round_number = 10 AND championship_position = 1
+
+- id: ferrari-points-2008
+  tier: 1
+  split: holdout
+  question: How many constructors' championship points did Ferrari finish the 2008 season with?
+  expect: answer
+  sql: >-
+    SELECT points FROM mart_team_standings
+    WHERE season_year = 2008 AND team_name = 'Ferrari'
+    ORDER BY round_number DESC LIMIT 1
+
+- id: british-2023-fastest-lap-time
+  tier: 1
+  split: dev
+  question: What was the fastest lap time, in milliseconds, in the 2023 British Grand Prix race?
+  expect: answer
+  sql: >-
+    SELECT min(fastest_lap_ms) FROM mart_lap_pace
+    WHERE season_year = 2023 AND race_name = 'British Grand Prix' AND session_type = 'R'
+
+- id: hungary-2024-race-pace
+  tier: 1
+  split: dev
+  question: Which driver had the quickest race pace at the 2024 Hungarian Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_lap_pace
+    WHERE season_year = 2024 AND race_name = 'Hungarian Grand Prix' AND session_type = 'R'
+    ORDER BY race_pace_ms LIMIT 1
+
+- id: ferrari-stops-hungary-2022
+  tier: 1
+  split: dev
+  question: How many pit stops did Ferrari make at the 2022 Hungarian Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT stop_count FROM mart_pit_stops
+    WHERE season_year = 2022 AND race_name = 'Hungarian Grand Prix' AND team_name = 'Ferrari'
+
+- id: alonso-birthday
+  tier: 1
+  split: dev
+  question: What is Fernando Alonso's date of birth?
+  expect: answer
+  sql: SELECT date_of_birth FROM dim_drivers WHERE full_name = 'Fernando Alonso'
+
+- id: piastri-code
+  tier: 1
+  split: dev
+  question: What is the three-letter driver code of Oscar Piastri?
+  expect: answer
+  sql: SELECT driver_code FROM dim_drivers WHERE full_name = 'Oscar Piastri'
+
+- id: australia-2023-dnfs
+  tier: 1
+  split: holdout
+  question: How many drivers did not finish the 2023 Australian Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT count(*) FROM mart_race_results
+    WHERE season_year = 2023 AND race_name = 'Australian Grand Prix'
+    AND session_type = 'R' AND is_dnf
+
+- id: miami-2023-front-of-grid
+  tier: 1
+  split: holdout
+  question: Which driver started first on the grid at the 2023 Miami Grand Prix?
+  expect: answer
+  sql: >-
+    SELECT driver_name FROM mart_race_results
+    WHERE season_year = 2023 AND race_name = 'Miami Grand Prix'
+    AND session_type = 'R' AND grid_position = 1
+
+- id: constructors-top-3-2023
+  tier: 1
+  split: dev
+  question: Which teams finished in the top three of the 2023 constructors' championship, in order?
+  expect: answer
+  ordered: true
+  sql: >-
+    SELECT team_name FROM mart_team_standings
+    WHERE season_year = 2023
+    AND round_number = (SELECT max(round_number) FROM mart_team_standings WHERE season_year = 2023)
+    AND championship_position <= 3
+    ORDER BY championship_position
+
+- id: verstappen-sprint-wins-2023
+  tier: 1
+  split: dev
+  question: Which sprint races did Max Verstappen win in 2023? Give the Grand Prix names.
+  expect: answer
+  sql: >-
+    SELECT race_name FROM mart_race_results
+    WHERE season_year = 2023 AND driver_name = 'Max Verstappen' AND is_sprint AND finish_position = 1
+
+- id: hamilton-points-2018
+  tier: 1
+  split: holdout
+  question: How many championship points did Lewis Hamilton score in the 2018 season?
+  expect: answer
+  sql: >-
+    SELECT points FROM mart_driver_standings
+    WHERE season_year = 2018 AND driver_name = 'Lewis Hamilton'
+    ORDER BY round_number DESC LIMIT 1
