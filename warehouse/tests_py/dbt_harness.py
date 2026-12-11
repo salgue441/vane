@@ -69,7 +69,7 @@ def _environment(database: Path) -> Iterator[None]:
 
 def release_database() -> None:
     """Drop dbt's hold on the DuckDB file so the test can open it itself."""
-    DuckDBConnectionManager.close_all_connections()
+    DuckDBConnectionManager.close_all_connections()  # type: ignore[no-untyped-call]  # untyped upstream
     gc.collect()
 
 
