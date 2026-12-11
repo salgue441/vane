@@ -189,7 +189,7 @@ def _transport(
             raise httpx.ConnectError("connection refused", request=request)
         if mode == "reject":
             return httpx.Response(reject, json={"error": "rejected by the fake server"})
-        route = routes.get(request.url.path)
+        route = routes.get(request.url.path.removeprefix("/v1"))
         if route is None:
             return httpx.Response(404, json={"error": "no such route"})
         return route(json.loads(request.content))

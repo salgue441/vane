@@ -1,5 +1,6 @@
 """Every ChatModel implementation must pass this suite (substitutability)."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -45,23 +46,17 @@ class Harness:
     make: Callable[[FakeMode], ChatModel]
 
 
+def _reply(request: ChatRequest) -> str:
+    if request.json_schema is None:
+        return "pong"
+    return json.dumps(sample_instance(request.json_schema))
+
+
 def _scripted(mode: FakeMode) -> ChatModel:
     errors = {"down": ProviderUnavailableError("down"), "reject": ProviderRequestError("no")}
     if mode in errors:
         return ScriptedChatModel([errors[mode]])
-    return ScriptedChatModel(
-        responder=lambda r: (
-            str(sample_instance(r.json_schema)) if r.json_schema is None else _json(r)
-        )
-        if r.json_schema is not None
-        else "pong"
-    )
-
-
-def _json(request: ChatRequest) -> str:
-    import json
-
-    return json.dumps(sample_instance(request.json_schema or {}))
+    return ScriptedChatModel(responder=_reply)
 
 
 def _ollama_fake(mode: FakeMode) -> ChatModel:
@@ -92,7 +87,10 @@ def _retrying(mode: FakeMode) -> ChatModel:
 
 def _metered(mode: FakeMode) -> ChatModel:
     return MeteredChatModel(
-        _openai_fake(mode), InMemoryUsageRecorder(), model="test-model", provider="openai_compatible"
+        _openai_fake(mode),
+        InMemoryUsageRecorder(),
+        model="test-model",
+        provider="openai_compatible",
     )
 
 
@@ -161,8 +159,6 @@ def test_returns_non_empty_text(harness: Harness) -> None:
 def test_honours_json_schema(harness: Harness) -> None:
     request = _ask("Answer in JSON. What is 2 + 2?", json_schema=SCHEMA)
     result = harness.make("ok").complete(request)
-    import json
-
     jsonschema.validate(json.loads(result.text), SCHEMA)
 
 
