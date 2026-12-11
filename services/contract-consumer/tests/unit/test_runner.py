@@ -100,3 +100,10 @@ def test_an_unexpected_error_still_closes_the_source() -> None:
     with pytest.raises(RuntimeError, match="broker gone"):
         run(service, lambda: False)
     assert source.closed
+
+
+def test_the_heartbeat_beats_once_per_iteration() -> None:
+    service, source, _ = make(3)
+    beats: list[int] = []
+    run(service, stop_after(3, source), lambda: beats.append(source.polls))
+    assert beats == [0, 1, 2]

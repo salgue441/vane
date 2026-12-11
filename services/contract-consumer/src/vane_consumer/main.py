@@ -12,6 +12,7 @@ import boto3
 from botocore.config import Config
 from confluent_kafka import Consumer, Producer
 
+from vane_config.adapters.process import heartbeat_from, polling_from
 from vane_config.adapters.signals import install_sighup
 from vane_config.adapters.watcher import start_watching
 from vane_config.adapters.yaml_file import YamlFileSource
@@ -110,14 +111,22 @@ def build_service(env: ServiceEnvironment, store: SettingsStore[ConsumerSettings
     return IngestService(deps, store)
 
 
-def serve(env: ServiceEnvironment, config_dir: Path, stop: threading.Event) -> int:
-    """Run the consumer until ``stop`` is set; return the process exit code."""
+def serve(
+    env: ServiceEnvironment,
+    config_dir: Path,
+    stop: threading.Event,
+    process_env: Mapping[str, str] = os.environ,
+) -> int:
+    """Run the consumer until ``stop`` is set; return the process exit code.
+
+    ``process_env`` supplies ``VANE_CONFIG_POLL`` and ``VANE_HEARTBEAT_FILE``.
+    """
     path = config_dir / SETTINGS_FILE
     store = SettingsStore(ConsumerSettings, YamlFileSource(path))
-    watcher = start_watching(store, path, poll=True)
+    watcher = start_watching(store, path, poll=polling_from(process_env))
     restore_sighup = install_sighup(store)
     try:
-        return run(build_service(env, store), stop.is_set)
+        return run(build_service(env, store), stop.is_set, heartbeat_from(process_env))
     finally:
         restore_sighup()
         watcher.stop()

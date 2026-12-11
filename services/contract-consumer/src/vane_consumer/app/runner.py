@@ -9,7 +9,11 @@ from vane_consumer.domain.errors import IngestAbortedError
 logger = logging.getLogger(__name__)
 
 
-def run(service: IngestService, should_stop: Callable[[], bool]) -> int:
+def run(
+    service: IngestService,
+    should_stop: Callable[[], bool],
+    beat: Callable[[], None] = lambda: None,
+) -> int:
     """Run the service until asked to stop, then flush, commit and close.
 
     The final flush and close happen however the loop ends, including an
@@ -19,6 +23,7 @@ def run(service: IngestService, should_stop: Callable[[], bool]) -> int:
     Args:
         service: The ingest service to drive.
         should_stop: Polled between iterations; true requests a clean stop.
+        beat: Called at the start of every iteration to signal liveness.
 
     Returns:
         0 after a clean stop; 1 when delivery failed for good or the final
@@ -28,6 +33,7 @@ def run(service: IngestService, should_stop: Callable[[], bool]) -> int:
     aborted = False
     try:
         while not should_stop():
+            beat()
             service.run_once()
     except IngestAbortedError:
         logger.error("stopping: delivery keeps failing")

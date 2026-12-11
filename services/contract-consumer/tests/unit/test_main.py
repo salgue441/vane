@@ -1,7 +1,12 @@
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
 import pytest
 
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
+from vane_consumer import main as entry
 from vane_consumer.app.ingest import IngestService
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.main import (
@@ -55,3 +60,29 @@ def test_main_reports_a_missing_environment_variable(
         monkeypatch.delenv(name, raising=False)
     assert main() == 2
     assert "VANE_KAFKA_BOOTSTRAP" in capsys.readouterr().err
+
+
+def test_serve_polls_and_beats_as_the_environment_asks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    config = tmp_path / "contract-consumer.yaml"
+    config.write_text("max_rows: 10\n")
+    seen: dict[str, object] = {}
+
+    def watching(_store: object, _path: Path, *, poll: bool) -> object:
+        seen["poll"] = poll
+        return type("W", (), {"stop": lambda _self: None})()
+
+    def running(_service: object, _stop: object, beat: Callable[[], None]) -> int:
+        beat()
+        return 0
+
+    monkeypatch.setattr(entry, "start_watching", watching)
+    monkeypatch.setattr(entry, "build_service", lambda *_: object())
+    monkeypatch.setattr(entry, "run", running)
+    beat_file = tmp_path / "hb"
+    env = {**ENV, "VANE_CONFIG_POLL": "1", "VANE_HEARTBEAT_FILE": str(beat_file)}
+
+    assert entry.serve(read_environment(env), tmp_path, threading.Event(), env) == 0
+    assert seen == {"poll": True}
+    assert beat_file.is_file()
