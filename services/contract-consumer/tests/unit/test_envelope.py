@@ -11,6 +11,7 @@ from vane_consumer.domain.envelope import (
     Undecodable,
     decode_debezium,
 )
+from vane_contracts.domain.result import ViolationReason
 
 TOPIC = "vane.f1.circuits"
 
@@ -146,7 +147,9 @@ def test_a_truncate_op_is_unknown() -> None:
     ("op", "before", "after"),
     [("c", None, None), ("u", None, [1]), ("r", None, "x"), ("d", None, None), ("d", 3, None)],
 )
-def test_a_missing_or_malformed_image_is_undecodable(op: str, before: object, after: object) -> None:
+def test_a_missing_or_malformed_image_is_undecodable(
+    op: str, before: object, after: object
+) -> None:
     result = decode_debezium(TOPIC, encode(envelope(op=op, before=before, after=after)))
     assert isinstance(result, Undecodable)
     assert result.reason is DecodeReason.MALFORMED_ENVELOPE
@@ -169,6 +172,4 @@ def test_the_detail_never_contains_the_payload() -> None:
 
 
 def test_decode_reasons_do_not_overlap_violation_reasons() -> None:
-    from vane_contracts.domain.result import ViolationReason
-
     assert {r.value for r in DecodeReason}.isdisjoint({r.value for r in ViolationReason})
