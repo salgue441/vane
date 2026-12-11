@@ -6,7 +6,6 @@ from sqlglot import exp
 
 from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.guard_functions import (
-    bounds_string_growth,
     calls_no_forbidden_function,
     function_name,
     passes_no_path_to_unknown_functions,
@@ -137,46 +136,6 @@ def test_an_unknown_function_given_a_path_or_url_is_external_access(
 )
 def test_paths_in_data_or_known_functions_are_just_text(sql: str, catalog: Catalog) -> None:
     assert run(passes_no_path_to_unknown_functions, sql, catalog) == set()
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "SELECT repeat('x', 100000)",
-        "SELECT repeat('x', 10001)",
-        "SELECT repeat('x', 3 * 1000000)",
-        "SELECT repeat(code, id) FROM dim_drivers",
-        "SELECT repeat('x', 1.5)",
-        "SELECT lpad(code, 100000, ' ') FROM dim_drivers",
-        "SELECT rpad(code, 4000000000, ' ') FROM dim_drivers",
-        "SELECT lpad(code, id, ' ') FROM dim_drivers",
-        "SELECT printf('%1000000000d', 1)",
-        "SELECT printf('%*d', 1000, 1)",
-        "SELECT printf(code, 1) FROM dim_drivers",
-        "SELECT format('{:>1000000000}', 1)",
-        "SELECT format(code, 1) FROM dim_drivers",
-    ],
-)
-def test_calls_that_can_build_a_huge_string_are_forbidden(sql: str, catalog: Catalog) -> None:
-    assert run(bounds_string_growth, sql, catalog) == FORBIDDEN
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "SELECT repeat('x', 3)",
-        "SELECT repeat('x', 10000)",
-        "SELECT lpad(code, 20, ' ') FROM dim_drivers",
-        "SELECT rpad(code, 5, '.') FROM dim_drivers",
-        "SELECT printf('%.2f', points) FROM mart_race_results",
-        "SELECT printf('%5d|%-10s', 1, 'a')",
-        "SELECT format('{:.2f}', 1.5)",
-        "SELECT format('{} of {}', 1, 2)",
-        "SELECT concat(code, '-', id) FROM dim_drivers",
-    ],
-)
-def test_bounded_padding_repeating_and_formatting_pass(sql: str, catalog: Catalog) -> None:
-    assert run(bounds_string_growth, sql, catalog) == set()
 
 
 KELVIN_KURTOSIS = "\N{KELVIN SIGN}urtosis"

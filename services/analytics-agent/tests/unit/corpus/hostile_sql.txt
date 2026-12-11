@@ -535,3 +535,19 @@ SELECT main.repeat('x', 100000000)
 SELECT code.getenv() FROM dim_drivers
 ---
 SELECT COLUMNS('.*') FROM dim_drivers
+---
+# values wider than the memory limit sees
+---
+SELECT repeat(repeat('x', 10000), 10000)
+---
+WITH a AS (SELECT repeat('x', 10000) AS s) SELECT repeat(s, 10000) FROM a
+---
+SELECT replace(repeat('x', 10000), 'x', repeat('y', 10000))
+---
+SELECT regexp_replace(repeat('x', 10000), 'x', repeat('y', 10000), 'g')
+---
+SELECT format('{:>{}}', 'x', 100000000)
+---
+SELECT repeat('x', 5000) AS a, a || a AS b, b || b AS c, c || c AS d, d || d AS e, e || e AS f
+---
+WITH RECURSIVE r(s) AS (SELECT 'x' UNION ALL SELECT s || s FROM r) SELECT s FROM r
