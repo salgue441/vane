@@ -1,0 +1,26 @@
+[project]
+name = "vane-consumer"
+version = "0.1.0"
+description = "Validates CDC events against Vane contracts and lands them in Bronze"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "boto3>=1.44.23",
+    "confluent-kafka>=2.16.2",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "vane-config",
+    "vane-contracts",
+]
+
+[project.scripts]
+vane-consumer = "vane_consumer.main:main"
+
+[tool.uv.sources]
+vane-config = { workspace = true }
+vane-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
