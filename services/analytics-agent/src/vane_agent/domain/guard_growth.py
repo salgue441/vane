@@ -414,9 +414,14 @@ def _is_collecting(node: exp.Expr) -> bool:
 
 
 def _integer(node: object) -> float:
-    """Return the value of a plain non-negative integer literal; anything else is unbounded."""
+    """Return the value of a plain non-negative integer literal; anything else is unbounded.
+
+    A value over the budget is unbounded too: Python integers have no size limit,
+    and one too big for a float would make the arithmetic raise.
+    """
     if isinstance(node, exp.Literal) and not node.is_string and node.name.isdecimal():
-        return int(node.name)
+        value = int(node.name)
+        return float(value) if value <= MAX_ROW_WIDTH else UNBOUNDED
     return UNBOUNDED
 
 
