@@ -67,8 +67,9 @@ Callers keep using `build_chat_model(settings, registry, env)`.
 
 ```python
 chat = SwappableChatModel(build_chat_model(store.current().models, registry, env))
-bind_chat_to_store(store, chat, lambda m: build_chat_model(m, registry, env),
-                   select=lambda s: s.models)
+bind_chat_to_store(
+    store, chat, lambda m: build_chat_model(m, registry, env), select=lambda s: s.models
+)
 ```
 
 The holder is rebuilt only when the chat, retry or price settings change. A call
