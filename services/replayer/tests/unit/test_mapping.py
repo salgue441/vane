@@ -2,21 +2,6 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
-from vane_replayer.domain.source import (
-    SourceCircuit,
-    SourceDriver,
-    SourceDriverStanding,
-    SourceLap,
-    SourcePitStop,
-    SourceRound,
-    SourceRoundEntry,
-    SourceSeason,
-    SourceSession,
-    SourceSessionEntry,
-    SourceTeam,
-    SourceTeamDriver,
-    SourceTeamStanding,
-)
 
 from vane_replayer.domain import mapping
 from vane_replayer.domain.ids import derive_id
@@ -35,6 +20,21 @@ from vane_replayer.domain.rows import (
     SessionType,
     TeamRow,
     TeamStandingRow,
+)
+from vane_replayer.domain.source import (
+    SourceCircuit,
+    SourceDriver,
+    SourceDriverStanding,
+    SourceLap,
+    SourcePitStop,
+    SourceRound,
+    SourceRoundEntry,
+    SourceSeason,
+    SourceSession,
+    SourceSessionEntry,
+    SourceTeam,
+    SourceTeamDriver,
+    SourceTeamStanding,
 )
 
 SEASONS = {"75": "season_MNVuvgwN"}

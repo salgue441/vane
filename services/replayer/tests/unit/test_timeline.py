@@ -2,11 +2,6 @@ from decimal import Decimal
 
 from hypothesis import given
 from hypothesis import strategies as st
-from vane_replayer.domain.timeline import (
-    FINALISATION_DELAY_MS,
-    SessionData,
-    build_timeline,
-)
 
 from vane_replayer.domain.events import Event, Update, Upsert
 from vane_replayer.domain.ids import derive_id
@@ -20,6 +15,11 @@ from vane_replayer.domain.rows import (
     SessionType,
 )
 from vane_replayer.domain.tables import Table
+from vane_replayer.domain.timeline import (
+    FINALISATION_DELAY_MS,
+    SessionData,
+    build_timeline,
+)
 from vane_replayer.testing import make_entry, make_lap, make_pit_stop, make_session
 
 ORIGIN = 1_000_000
