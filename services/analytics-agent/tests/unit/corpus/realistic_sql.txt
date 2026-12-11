@@ -36,7 +36,7 @@ SELECT CAST(points AS INTEGER) AS p, points::DOUBLE FROM mart_race_results ORDER
 ---
 SELECT date_trunc('year', race_date) AS y, count(*) FROM dim_races GROUP BY y ORDER BY y
 ---
-SELECT list_transform([1, 2, 3], x -> x * 2) AS doubled
+SELECT list_transform([1, 2, 3], lambda x: x * 2) AS doubled
 ---
 SELECT CASE WHEN position = 1 THEN 'win' WHEN position <= 3 THEN 'podium' ELSE 'other' END AS kind, count(*) FROM mart_race_results GROUP BY kind ORDER BY kind
 ---

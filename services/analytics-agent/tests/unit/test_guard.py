@@ -3,10 +3,10 @@ from pathlib import Path
 import duckdb
 import pytest
 from sqlglot import exp
-from vane_agent.domain.guard import guard
 
 from vane_agent.domain import guard as guard_module
 from vane_agent.domain.catalog import Catalog
+from vane_agent.domain.guard import guard
 from vane_agent.domain.results import GuardResult, GuardViolation, Verdict
 from vane_agent.testing import build_gold_snapshot, read_sql_corpus
 
@@ -155,3 +155,12 @@ def test_normalised_sql_gives_the_same_rows_as_the_original(
         actual = connection.execute(result.sql).fetchall()
 
     assert actual == expected[:1000]
+
+
+def test_the_deprecated_arrow_lambda_is_normalised_to_the_syntax_duckdb_2_accepts(
+    catalog: Catalog,
+) -> None:
+    result = check("SELECT list_transform([1, 2, 3], x -> x * 2)", catalog)
+
+    assert result.sql is not None
+    assert duckdb.sql(result.sql).fetchall() == [([2, 4, 6],)]
