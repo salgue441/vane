@@ -21,12 +21,12 @@ contracts, and answers questions about it through a guarded Text-to-SQL agent.
 The agent is measured by an evaluation harness rather than by demos.
 
 **Status: the data spine is complete, with fault injection, dead-letter replay,
-anomaly scores and metrics.** `make up` replays Formula 1 data through
+anomaly scores, metrics and optional telemetry.** `make up` replays Formula 1 data through
 Postgres, Debezium, Redpanda and the contract consumer into Bronze Parquet, and
 dbt turns it into a published Gold snapshot. End-to-end tests run that whole
 path, clean and with [faults injected](#failure-modes). The analytics agent
 [answers questions](#asking-questions) about that snapshot with a local model.
-Telemetry and the eval harness are not built yet. See the [roadmap](#status).
+The eval harness is not built yet. See the [roadmap](#status).
 
 ## Why it is interesting
 
@@ -81,7 +81,7 @@ read-only).
 |---|---|---|
 | 0 Foundation | Workspace, tooling, CI, `vane-config`, `vane-contracts` | Done |
 | 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | Done |
-| 2 Contracts, ops and telemetry | Strict contracts, DLQ and replay, chaos modes, anomaly detectors, health scores, metrics (done); OpenF1 telemetry (planned) | In progress |
+| 2 Contracts, ops and telemetry | Strict contracts, DLQ and replay, chaos modes, anomaly detectors, health scores, metrics, OpenF1 telemetry | Done |
 | 3 Agent | Model layer, graph, SQL guard, sandbox, reflection, clarification, API and CLI | Done |
 | 4 Eval and polish | Golden dataset, harness, multi-model benchmark, demos | Planned |
 
@@ -165,6 +165,7 @@ and remove their containers and volumes afterwards.
 | `make check` | Lint, typecheck, arch and test |
 | `make e2e` | Run the end-to-end tests |
 | `make data` | Download the Jolpica CSV dump |
+| `make telemetry` | Download OpenF1 data for the configured races |
 | `make build` | Build the service images |
 | `make up` / `make down` | Start the stack and wait for health / stop it |
 | `make replay-status` | Show replay progress and the current snapshot |
@@ -172,6 +173,31 @@ and remove their containers and volumes afterwards.
 | `make nuke` | Stop the stack and delete its volumes |
 | `make dbt-build` | Build and test the warehouse outside the runner |
 | `make clean` | Remove caches and build output |
+
+## Telemetry (optional)
+
+Car telemetry, positions, tyre stints, race control messages and weather come
+from the [OpenF1](https://openf1.org) API. The system works without them; the
+two marts they feed, `mart_stints` and `mart_telemetry_laps`, are then empty.
+
+```sh
+make data              # needed first: sessions and drivers are matched to the dump
+make telemetry         # download the races listed under telemetry: in config/replayer.yaml
+make up                # the replay now includes them
+```
+
+Historical data needs no account. The download stays within the free limit of
+30 requests a minute, so a race takes about four minutes and 10 MB of disk; an
+interrupted download continues where it stopped. During the replay, car samples
+and positions go straight to Redpanda (`vane.telemetry.car`,
+`vane.telemetry.position`), while stints, race control messages and weather go
+through Postgres and CDC like everything else. Where race control data exists,
+it decides which laps ran behind a safety car or under a red flag.
+
+OpenF1 data is downloaded to your machine into the git-ignored `data/openf1/`
+and is never redistributed by this repository; the test fixtures in the same
+shape are made up. A stack created before these tables existed needs
+`make nuke` once.
 
 ## Hot-reloadable settings
 
@@ -427,9 +453,10 @@ separately.
 - Historical data comes from the [Jolpica-F1](https://github.com/jolpica/jolpica-f1)
   database dump, licensed CC BY-NC-SA 4.0 (non-commercial).
 - Telemetry and related data come from the [OpenF1](https://openf1.org) API,
-  which publishes no explicit data licence.
-- Raw source data is never committed. `make data` downloads it into a
-  git-ignored cache. The one exception is a small fixture extract of a single
+  an unofficial project whose site states CC BY-NC-SA 4.0 and claims no
+  ownership of Formula 1 data. It is optional and never redistributed here.
+- Raw source data is never committed. `make data` and `make telemetry`
+  download it into a git-ignored cache. The one exception is a small fixture extract of a single
   race weekend, committed under the replayer's tests with its licence notice.
 
 Vane is an unofficial project and is not affiliated with Formula 1. F1 and
