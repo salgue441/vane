@@ -133,7 +133,7 @@ class FakeDeadLetterSink:
 
 
 def circuit_row(number: int) -> dict[str, Any]:
-    """A complete, contract-valid circuits row image in Debezium wire form."""
+    """Build a complete, contract-valid circuits row image in Debezium wire form."""
     return {
         "id": f"00000000-0000-0000-0000-{number:012d}",
         "source_ref": f"circuit-{number}",

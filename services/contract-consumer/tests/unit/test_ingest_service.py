@@ -3,10 +3,9 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
-from vane_contracts.catalog import default_registry
-
 from vane_consumer.app.ingest import IngestDeps, IngestService
 from vane_consumer.domain.envelope import Op
 from vane_consumer.domain.errors import IngestAbortedError
@@ -23,6 +22,7 @@ from vane_consumer.testing import (
     envelope,
     message,
 )
+from vane_contracts.catalog import default_registry
 
 P0 = TopicPartition(CIRCUITS, 0)
 
@@ -108,7 +108,11 @@ def test_a_contract_violation_goes_to_the_dlq_not_to_bronze() -> None:
     rig = build([message(0, envelope("c", bad))])
     rig.service.run_once()
     record = rig.dlq.delivered[0].records[0]
-    assert (record.reason, record.contract_version, record.stream) == ("unknown_field", 1, "circuits")
+    assert (record.reason, record.contract_version, record.stream) == (
+        "unknown_field",
+        1,
+        "circuits",
+    )
     assert (record.topic, record.partition, record.offset) == (CIRCUITS, 0, 0)
     assert json.loads(record.payload)["after"]["surprise"] == 1
     assert record.quarantined_at == rig.clock.now()
@@ -128,7 +132,11 @@ def test_an_unknown_stream_is_quarantined_as_such() -> None:
     rig = build([message(0, envelope("c", circuit_row(1)), topic="vane.f1.nonsense")])
     rig.service.run_once()
     record = rig.dlq.delivered[0].records[0]
-    assert (record.reason, record.stream, record.contract_version) == ("unknown_stream", "nonsense", None)
+    assert (record.reason, record.stream, record.contract_version) == (
+        "unknown_stream",
+        "nonsense",
+        None,
+    )
 
 
 @pytest.mark.parametrize(
@@ -173,7 +181,7 @@ def test_a_tombstone_behind_an_unwritten_row_waits_for_it() -> None:
 
 def test_a_mixed_batch_commits_past_every_kind() -> None:
     messages = [valid(0), message(1, b"junk"), message(2, None), valid(3)]
-    rig = build(messages, max_rows=4)
+    rig = build(messages, max_rows=3)
     rig.service.run_once()
     assert len(rig.bronze.objects) == 1
     assert len(rig.dlq.delivered) == 1
