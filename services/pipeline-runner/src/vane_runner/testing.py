@@ -1,8 +1,11 @@
 """In-memory fakes of the runner's ports, for tests of code that depends on them."""
 
+import json
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import duckdb
 
 from vane_runner.domain.build import BuildResult
 from vane_runner.domain.health import Health
@@ -154,3 +157,49 @@ class FakeShutdown:
         if self._stop_after_waits is not None and len(self.waits) >= self._stop_after_waits:
             self._requested = True
         return self._requested
+
+
+def _manifest_node(name: str, schema: str) -> dict[str, object]:
+    return {
+        "name": name,
+        "alias": name,
+        "schema": schema,
+        "resource_type": "model",
+        "config": {"materialized": "table"},
+    }
+
+
+def make_work_database(
+    work_db: Path, manifest: Path, *, rows: int = 3, gold_view: bool = False
+) -> None:
+    """Write a working database and the dbt manifest that describes it.
+
+    The database has ``silver.stg_x`` and the Gold tables ``gold.dim_a`` and
+    ``gold.mart_b`` (and, with ``gold_view``, the Gold view ``gold.v_c``
+    that reads from Silver through its fully qualified name, as dbt writes it).
+    ``mart_b.n`` always equals the row count of ``dim_a``.
+    """
+    work_db.parent.mkdir(parents=True, exist_ok=True)
+    nodes = {
+        "model.p.dim_a": _manifest_node("dim_a", "gold"),
+        "model.p.mart_b": _manifest_node("mart_b", "gold"),
+        "model.p.stg_x": _manifest_node("stg_x", "silver"),
+    }
+    with duckdb.connect(str(work_db)) as connection:
+        connection.execute("CREATE SCHEMA IF NOT EXISTS silver; CREATE SCHEMA IF NOT EXISTS gold")
+        connection.execute(
+            "CREATE OR REPLACE TABLE silver.stg_x AS SELECT range AS id FROM range(?)", [rows]
+        )
+        connection.execute(
+            "CREATE OR REPLACE TABLE gold.dim_a AS SELECT id, 'n' || id AS name FROM silver.stg_x"
+        )
+        connection.execute(
+            "CREATE OR REPLACE TABLE gold.mart_b AS SELECT count(*) AS n FROM silver.stg_x"
+        )
+        if gold_view:
+            view = (
+                f'CREATE OR REPLACE VIEW gold.v_c AS SELECT id FROM "{work_db.stem}".silver.stg_x'  # noqa: S608 - fixed test names
+            )
+            connection.execute(view)
+            nodes["model.p.v_c"] = _manifest_node("v_c", "gold")
+    manifest.write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
