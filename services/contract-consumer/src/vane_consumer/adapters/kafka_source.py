@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from confluent_kafka import KafkaError
 from confluent_kafka import TopicPartition as KafkaTopicPartition
@@ -54,8 +54,8 @@ class KafkaConsumerLike(Protocol):
         """Return up to ``num_messages`` records."""
         ...
 
-    def commit(self, **kwargs: Any) -> Any:  # noqa: ANN401  (confluent-kafka signature)
-        """Commit offsets."""
+    def commit(self, *, offsets: list[KafkaTopicPartition], asynchronous: Literal[False]) -> object:
+        """Commit offsets and wait for the broker."""
         ...
 
     def close(self) -> None:

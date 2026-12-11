@@ -1,7 +1,7 @@
 import pytest
+
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
-
 from vane_consumer.app.ingest import IngestService
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.main import (
@@ -25,7 +25,7 @@ def test_the_environment_is_read_with_the_default_bucket() -> None:
         kafka_bootstrap="127.0.0.1:1",
         s3_endpoint="http://127.0.0.1:1",
         s3_access_key="access",
-        s3_secret_key="secret",
+        s3_secret_key="secret",  # noqa: S106  (test credential)
         s3_bucket="bronze",
     )
 

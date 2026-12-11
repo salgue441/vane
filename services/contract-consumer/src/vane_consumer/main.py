@@ -1,0 +1,143 @@
+"""Composition root: the only module that builds concrete adapters."""
+
+import logging
+import os
+import sys
+import threading
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+import boto3
+from botocore.config import Config
+from confluent_kafka import Consumer, Producer
+
+from vane_config.adapters.signals import install_sighup
+from vane_config.adapters.watcher import start_watching
+from vane_config.adapters.yaml_file import YamlFileSource
+from vane_config.domain.store import SettingsStore
+from vane_consumer.adapters.clock import SystemClock
+from vane_consumer.adapters.dlq import (
+    CompositeDeadLetterSink,
+    KafkaDeadLetterSink,
+    S3DeadLetterSink,
+)
+from vane_consumer.adapters.kafka_source import KafkaEventSource, consumer_config, topic_regex
+from vane_consumer.adapters.parquet import ParquetEncoder
+from vane_consumer.adapters.s3_sink import S3ParquetSink
+from vane_consumer.adapters.shutdown import install_stop_handlers
+from vane_consumer.app.ingest import IngestDeps, IngestService
+from vane_consumer.app.runner import run
+from vane_consumer.domain.normaliser import Normaliser
+from vane_consumer.domain.settings import ConsumerSettings
+from vane_contracts.catalog import default_registry
+
+SETTINGS_FILE = "contract-consumer.yaml"
+_S3_REGION = "us-east-1"
+
+logger = logging.getLogger(__name__)
+
+
+class MissingEnvironmentError(LookupError):
+    """A required environment variable is not set."""
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceEnvironment:
+    """Endpoints and credentials, taken from environment variables."""
+
+    kafka_bootstrap: str
+    s3_endpoint: str
+    s3_access_key: str
+    s3_secret_key: str
+    s3_bucket: str
+
+
+def read_environment(env: Mapping[str, str]) -> ServiceEnvironment:
+    """Read the service environment.
+
+    Raises:
+        MissingEnvironmentError: A required variable is not set.
+
+    """
+
+    def required(name: str) -> str:
+        try:
+            return env[name]
+        except KeyError:
+            msg = f"environment variable {name} is not set"
+            raise MissingEnvironmentError(msg) from None
+
+    return ServiceEnvironment(
+        kafka_bootstrap=required("VANE_KAFKA_BOOTSTRAP"),
+        s3_endpoint=required("VANE_S3_ENDPOINT"),
+        s3_access_key=required("VANE_S3_ACCESS_KEY"),
+        s3_secret_key=required("VANE_S3_SECRET_KEY"),
+        s3_bucket=env.get("VANE_S3_BUCKET", "bronze"),
+    )
+
+
+def build_service(env: ServiceEnvironment, store: SettingsStore[ConsumerSettings]) -> IngestService:
+    """Build the ingest service with Kafka, S3 and system clock adapters.
+
+    Nothing connects until the first poll, so building is cheap and safe.
+    """
+    settings = store.current()
+    registry = default_registry()
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=env.s3_endpoint,
+        aws_access_key_id=env.s3_access_key,
+        aws_secret_access_key=env.s3_secret_key,
+        region_name=_S3_REGION,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+    consumer = Consumer(consumer_config(env.kafka_bootstrap, settings.group_id))
+    producer = Producer({"bootstrap.servers": env.kafka_bootstrap, "enable.idempotence": True})
+    deps = IngestDeps(
+        source=KafkaEventSource(
+            consumer, topic_regex(settings.topic_prefix), settings.poll_max_messages
+        ),
+        bronze=S3ParquetSink(s3, env.s3_bucket, ParquetEncoder.from_registry(registry)),
+        dead_letters=CompositeDeadLetterSink(
+            KafkaDeadLetterSink(producer, settings.dlq_topic),
+            S3DeadLetterSink(s3, env.s3_bucket),
+        ),
+        clock=SystemClock(),
+        registry=registry,
+        normaliser=Normaliser.from_registry(registry),
+    )
+    return IngestService(deps, store)
+
+
+def serve(env: ServiceEnvironment, config_dir: Path, stop: threading.Event) -> int:
+    """Run the consumer until ``stop`` is set; return the process exit code."""
+    path = config_dir / SETTINGS_FILE
+    store = SettingsStore(ConsumerSettings, YamlFileSource(path))
+    watcher = start_watching(store, path, poll=True)
+    restore_sighup = install_sighup(store)
+    try:
+        return run(build_service(env, store), stop.is_set)
+    finally:
+        restore_sighup()
+        watcher.stop()
+
+
+def main() -> int:
+    """Entry point of ``vane-consumer``."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    try:
+        env = read_environment(os.environ)
+    except MissingEnvironmentError as error:
+        print(error, file=sys.stderr)
+        return 2
+    stop = threading.Event()
+    restore = install_stop_handlers(stop)
+    try:
+        return serve(env, Path(os.environ.get("VANE_CONFIG_DIR", "config/")), stop)
+    finally:
+        restore()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
