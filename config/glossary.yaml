@@ -22,7 +22,9 @@ terms:
   - term: race pace
     definition: Median clean-lap time for a driver in a race session.
   - term: fastest lap
-    definition: Minimum lap time for a driver in a session.
+    definition: >-
+      Minimum lap time for a driver in a race session, which is fastest_lap_ms of the race lap
+      pace. It is a time set during the race, not qualifying.
 
   - term: fastest
     definition: Ambiguous without a qualifier.
@@ -32,7 +34,9 @@ terms:
     options:
       - label: fastest lap
         meaning: The shortest single lap time set in a race.
-        hint_for_sql: "Fastest means the minimum single lap time per driver."
+        hint_for_sql: >-
+          Fastest means the shortest single lap set during the race, not qualifying: use
+          fastest_lap_ms from the race lap pace table, with session_type 'R', lowest first.
       - label: pole position
         meaning: First place in the qualifying classification.
         hint_for_sql: "Fastest means position 1 in qualifying."
