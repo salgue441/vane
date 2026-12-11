@@ -38,7 +38,7 @@ def uses_only_allowed_table_functions(
     position, however sqlglot models it (a typed node such as ``ReadCSV``, or
     a generic ``Anonymous`` call), with or without a schema qualifier.
     """
-    for function in _table_functions(tree):
+    for function in table_function_calls(tree):
         if not _is_allowed_function(function):
             return (GuardViolation.FORBIDDEN_FUNCTION,)
     return ()
@@ -93,7 +93,8 @@ def reads_only_catalog_tables(tree: exp.Expr, context: RuleContext) -> tuple[Gua
     return tuple(sorted(found))
 
 
-def _table_functions(tree: exp.Expr) -> Iterator[exp.Func]:
+def table_function_calls(tree: exp.Expr) -> Iterator[exp.Func]:
+    """Yield every call in a ``FROM``, ``JOIN`` or ``LATERAL`` position of ``tree``."""
     for table in tree.find_all(exp.Table):
         if isinstance(table.this, exp.Func):
             yield table.this

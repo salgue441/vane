@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable
 from sqlglot import exp
 
 from vane_agent.domain.catalog import Catalog
+from vane_agent.domain.guard_calls import calls_only_approved_functions
 from vane_agent.domain.guard_functions import (
     bounds_string_growth,
     calls_no_forbidden_function,
@@ -46,6 +47,7 @@ RULES: tuple[Rule, ...] = (
     uses_only_plain_clauses,
     selects_something,
     calls_no_forbidden_function,
+    calls_only_approved_functions,
     passes_no_path_to_unknown_functions,
     bounds_string_growth,
     uses_only_allowed_table_functions,

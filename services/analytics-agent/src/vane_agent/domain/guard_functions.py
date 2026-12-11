@@ -1,11 +1,11 @@
-"""Guard rules about the functions a statement calls.
+"""Guard rules about the functions a statement calls, by what they reach.
 
-Ordinary scalar, aggregate and window functions are not enumerated: DuckDB
-has hundreds and a list would reject honest questions. What is refused is the
-small set that touches the filesystem, the network, the process environment,
-the engine's own state or sequences, anything that runs SQL from a string,
-and the few that can build one enormous string, which DuckDB's memory limit
-does not account for.
+What may be called at all is decided by the allow-list in
+:mod:`~vane_agent.domain.guard_calls`. The names known to touch the
+filesystem, the network, the process environment, the engine's own state or
+sequences, or to run SQL from a string, are refused here as well, so that a
+rejection says *why* (external access rather than just an unlisted function)
+and so that a mistaken entry in the allow-list is not enough to let them run.
 """
 
 import re
