@@ -8,6 +8,7 @@ from vane_models.ports.anomaly import AnomalyDetector
 from vane_models.ports.chat import ChatModel
 from vane_models.ports.classifier import TextClassifier
 from vane_models.ports.embedder import Embedder
+from vane_models.domain.usage import UsageEvent
 from vane_models.ports.usage import UsageRecorder
 
 
@@ -40,7 +41,7 @@ class _Detector:
 
 
 class _Recorder:
-    def record(self, event: object) -> None:
+    def record(self, event: UsageEvent) -> None:
         return None
 
 
