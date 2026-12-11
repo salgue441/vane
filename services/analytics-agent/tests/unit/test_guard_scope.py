@@ -47,8 +47,14 @@ def test_a_cte_does_not_see_itself_unless_the_with_is_recursive() -> None:
     assert visible_at(recursive, "t") == {"r"}
 
 
-def test_names_are_compared_without_case() -> None:
+def test_names_are_compared_without_ascii_case() -> None:
     assert visible_at("WITH A AS (SELECT 1) SELECT * FROM t", "t") == {"a"}
+
+
+def test_a_letter_that_only_unicode_lowercasing_maps_to_ascii_is_a_different_name() -> None:
+    kelvin = "\u212a"
+
+    assert visible_at(f"WITH {kelvin} AS (SELECT 1) SELECT * FROM t", "t") == {kelvin}
 
 
 def test_subqueries_see_the_ctes_of_their_enclosing_query() -> None:
