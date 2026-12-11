@@ -326,3 +326,17 @@ def test_a_reload_of_the_age_threshold_applies_to_buffered_rows() -> None:
     rig.store.reload()
     rig.service.run_once()
     assert len(rig.bronze.objects) == 1
+
+
+def test_a_failed_dlq_send_still_commits_what_precedes_it() -> None:
+    rig = build([valid(0), message(1, b"junk"), valid(2)], max_rows=3)
+    rig.dlq.failures = 1
+    rig.service.run_once()
+    assert rig.source.commits == [{P0: 1}]
+
+
+def test_a_failed_bronze_write_still_commits_the_quarantined_messages_before_it() -> None:
+    rig = build([message(0, b"junk"), valid(1)], max_rows=2)
+    rig.bronze.failures = 1
+    rig.service.run_once()
+    assert rig.source.commits == [{P0: 1}]
