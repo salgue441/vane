@@ -74,6 +74,12 @@ disallow_untyped_calls = false
 module = ["pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
+# scikit-learn ships no type information; only vane-models' two scikit-learn
+# adapters and their tests import it.
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 testpaths = ["packages", "services", "tests"]
