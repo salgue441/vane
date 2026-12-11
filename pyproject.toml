@@ -96,6 +96,7 @@ xfail_strict = true
 markers = [
   "integration: touches the filesystem, signals or external services",
   "ollama: requires a local Ollama runtime",
+  "e2e: builds and runs the whole Compose stack; only run by `make e2e`",
 ]
 
 [tool.coverage.run]

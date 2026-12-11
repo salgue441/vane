@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama check clean build up down logs ps nuke data replay-status check-data dbt-build dbt-test dbt-docs
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data replay-status check-data dbt-build dbt-test dbt-docs
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
@@ -17,7 +17,7 @@ export VANE_REPLAYER_DUMP_DIR := /fixture
 endif
 
 help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 install: ## Install all workspace packages and dev tools
 	uv sync --all-packages
@@ -43,16 +43,19 @@ typecheck: ## Static type check (strict)
 arch: ## Enforce layer dependency rules
 	uv run lint-imports
 
-test: ## Run all tests with the coverage gate
-	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+test: ## Run all tests except end-to-end, with the coverage gate
+	uv run pytest -m "not e2e" --cov --cov-report=term-missing --cov-report=xml
 
 test-unit: ## Run fast tests only
-	uv run pytest -m "not integration and not ollama"
+	uv run pytest -m "not integration and not ollama and not e2e"
 
 test-ollama: ## Run the tests that need a local Ollama runtime (skip if absent)
 	uv run pytest -m ollama --no-cov -v
 
-check: lint typecheck arch test ## Everything CI runs
+e2e: ## Build the whole stack, replay the fixture weekend and check the Gold snapshot
+	uv run pytest -m e2e tests/e2e --no-cov -v --durations=0
+
+check: lint typecheck arch test ## Everything CI runs except e2e
 
 check-data:
 	@if [ -z "$(FIXTURE)" ] && ! grep -qs '^VANE_REPLAYER_DUMP_DIR=.' .env \
