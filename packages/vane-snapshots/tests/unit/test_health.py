@@ -10,12 +10,15 @@ from vane_snapshots import Attempt, AttemptStatus, Health, Success, read_health
 MOMENT = datetime(2026, 12, 10, 10, 0, 0, tzinfo=UTC)
 DOCUMENT: dict[str, Any] = {
     "last_attempt": {
-        "run_id": "20261210T100000Z-aaaaaa",
+        "run_id": "20261210T100000000000Z-aaaaaa",
         "status": "success",
         "finished_at": "2026-12-10T10:00:00Z",
         "error": None,
     },
-    "last_success": {"run_id": "20261210T100000Z-aaaaaa", "finished_at": "2026-12-10T10:00:00Z"},
+    "last_success": {
+        "run_id": "20261210T100000000000Z-aaaaaa",
+        "finished_at": "2026-12-10T10:00:00Z",
+    },
     "row_counts": {"dim_drivers": 3},
     "dlq_counts": {"bad_json": 2},
 }
@@ -29,8 +32,8 @@ def test_a_documented_file_is_read_into_typed_values(tmp_path: Path) -> None:
     write(tmp_path, DOCUMENT)
 
     assert read_health(tmp_path) == Health(
-        Attempt("20261210T100000Z-aaaaaa", AttemptStatus.SUCCESS, MOMENT, None),
-        Success("20261210T100000Z-aaaaaa", MOMENT),
+        Attempt("20261210T100000000000Z-aaaaaa", AttemptStatus.SUCCESS, MOMENT, None),
+        Success("20261210T100000000000Z-aaaaaa", MOMENT),
         {"dim_drivers": 3},
         {"bad_json": 2},
     )

@@ -44,6 +44,6 @@ def test_the_manifest_has_a_node_that_is_not_a_published_model() -> None:
 
 def test_a_second_run_id_can_be_published_alongside(tmp_path: Path) -> None:
     build_gold_snapshot(tmp_path)
-    second = build_gold_snapshot(tmp_path, "20261211T120000Z-bbbbbb")
+    second = build_gold_snapshot(tmp_path, "20261211T120000000000Z-bbbbbb")
 
     assert resolve_current(tmp_path) == second

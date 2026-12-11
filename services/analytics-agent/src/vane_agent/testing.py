@@ -15,7 +15,7 @@ import duckdb
 
 from vane_snapshots import SnapshotRef, snapshot_ref
 
-GOLD_RUN_ID = "20261211T100000Z-aaaaaa"
+GOLD_RUN_ID = "20261211T100000000000Z-aaaaaa"
 
 type Row = tuple[object, ...]
 
