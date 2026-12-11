@@ -29,8 +29,20 @@ repos:
         language: system
         types: [python]
       - id: mypy
-        name: mypy
-        entry: uv run mypy
+        name: mypy (make typecheck)
+        entry: make typecheck
         language: system
         types: [python]
+        pass_filenames: false
+      - id: import-linter
+        name: import-linter (make arch)
+        entry: make arch
+        language: system
+        files: (\.py|^pyproject\.toml)$
+        pass_filenames: false
+      - id: sqlfluff
+        name: sqlfluff (make lint-sql)
+        entry: make lint-sql
+        language: system
+        files: ^warehouse/
         pass_filenames: false
