@@ -93,12 +93,15 @@ class CheckingSource(FakeSource):
         self._flaky = flaky
         self._durable = durable
         self.last: dict[TopicPartition, int] = {}
+        # Recorded, not asserted: the service under test would swallow an exception raised here.
+        self.violations: list[str] = []
 
     def commit(self, offsets: Mapping[TopicPartition, int]) -> None:
         self.commit_failures = 1 if self._flaky.should_fail() else 0
         super().commit(offsets)
         for partition, position in offsets.items():
-            assert position >= self.last.get(partition, 0), "commit went backwards"
+            if position < self.last.get(partition, 0):
+                self.violations.append(f"commit went backwards on {partition}")
             self.last[partition] = position
             self._assert_handled_below(partition, position)
 
@@ -106,9 +109,8 @@ class CheckingSource(FakeSource):
         for (topic, part, offset), kind in self.kinds.items():
             if (topic, part) != (partition.topic, partition.partition) or offset >= position:
                 continue
-            assert self._durable.handled(partition, offset, kind), (
-                f"committed {position} but {kind.name} at {offset} is not durable"
-            )
+            if not self._durable.handled(partition, offset, kind):
+                self.violations.append(f"committed {position} but {kind.name} at {offset}")
 
 
 @dataclass
@@ -222,6 +224,7 @@ def test_an_offset_is_committed_only_after_everything_below_it_is_durable(
             break
     assert service.shutdown()
 
+    assert source.violations == []
     expected: dict[TopicPartition, int] = {}
     for raw, _ in log:
         expected[raw.position] = raw.offset + 1
