@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from tests.compose_support import REPO, compose, isolated_env, require_docker
-from vane_runner.snapshots import resolve_current
+from vane_snapshots import resolve_current
 
 CYCLE_SECONDS = 5
 UP_TIMEOUT_SECONDS = 900
