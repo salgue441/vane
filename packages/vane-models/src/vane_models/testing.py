@@ -115,13 +115,20 @@ class _FakeMessages:
 class FakeAnthropicClient:
     """Stands in for ``anthropic.Anthropic``: records ``messages.create`` calls.
 
-    By default it replies with ``text`` (or a JSON object ``{"answer": "ok"}``
-    when an output format was requested). Set ``error`` to make every call raise.
+    It replies with ``text``, or with ``structured_text`` when an output
+    format was requested. Set ``error`` to make every call raise.
     """
 
-    def __init__(self, text: str = "ok", *, error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        text: str = "ok",
+        *,
+        structured_text: str = '{"answer": "ok"}',
+        error: Exception | None = None,
+    ) -> None:
         """Create the fake client."""
         self.text = text
+        self.structured_text = structured_text
         self.error = error
         self.stop_reason: str | None = "end_turn"
         self.calls: list[dict[str, object]] = []
@@ -129,7 +136,7 @@ class FakeAnthropicClient:
 
     def reply(self, kwargs: dict[str, object]) -> FakeAnthropicMessage:
         """Build the reply for one call."""
-        text = '{"answer": "ok"}' if "output_config" in kwargs else self.text
+        text = self.structured_text if "output_config" in kwargs else self.text
         return FakeAnthropicMessage(
             [FakeTextBlock(text)], FakeUsage(5, 3), stop_reason=self.stop_reason
         )

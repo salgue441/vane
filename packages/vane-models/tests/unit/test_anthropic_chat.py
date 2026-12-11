@@ -1,5 +1,5 @@
-import httpx2
 import anthropic
+import httpx2
 import pytest
 
 from vane_models.adapters.anthropic_chat import AnthropicChatModel
@@ -89,18 +89,9 @@ def test_json_schema_uses_structured_outputs() -> None:
 
 
 def test_schema_violation_is_a_model_output_error() -> None:
-    client = FakeAnthropicClient()
-    client.stop_reason = "refusal"
-    client.text = "I cannot help"
-    client.reply = lambda _: client_message("I cannot help", "refusal")  # type: ignore[method-assign]
+    client = FakeAnthropicClient(structured_text="I cannot help")
     with pytest.raises(ModelOutputError):
         AnthropicChatModel("test-model", client=client).complete(_request(json_schema=SCHEMA))
-
-
-def client_message(text: str, stop_reason: str):  # type: ignore[no-untyped-def]
-    from vane_models.testing import FakeAnthropicMessage, FakeTextBlock, FakeUsage
-
-    return FakeAnthropicMessage([FakeTextBlock(text)], FakeUsage(1, 1), stop_reason=stop_reason)
 
 
 @pytest.mark.parametrize(
