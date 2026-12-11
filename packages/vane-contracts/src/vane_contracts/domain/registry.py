@@ -77,6 +77,26 @@ class ContractRegistry:
             raise UnknownStreamError(stream)
         return max(versions)
 
+    def model(self, stream: str, version: int | None = None) -> type[Contract]:
+        """Return the contract class registered for a stream version.
+
+        Args:
+            stream: Stream name.
+            version: Contract version, or None for the latest.
+
+        Returns:
+            The contract class.
+
+        Raises:
+            UnknownStreamError: If the stream or the version is not registered.
+
+        """
+        chosen = self.latest(stream) if version is None else version
+        try:
+            return self._contracts[stream][chosen]
+        except KeyError:
+            raise UnknownStreamError(f"{stream} version {chosen}") from None
+
     def validate(
         self, stream: str, payload: object, version: int | None = None
     ) -> Valid | Violation:

@@ -37,7 +37,7 @@ def test_model_of_unknown_stream_raises_domain_error(registry: ContractRegistry)
 
 
 def test_model_of_unknown_version_raises_domain_error(registry: ContractRegistry) -> None:
-    with pytest.raises(UnknownStreamError, match="items.*9"):
+    with pytest.raises(UnknownStreamError, match=r"items.*9"):
         registry.model("items", 9)
 
 
