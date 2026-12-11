@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from vane_runner.domain.settings import AnomalySettings
 from vane_runner.ports.dlq import DlqCounter
 from vane_runner.ports.health import HealthStore
 from vane_runner.ports.laps import LapFeatureReader
+from vane_runner.ports.metrics import NullMetrics, RunnerMetrics
 from vane_runner.ports.publisher import SnapshotPublisher
 from vane_runner.ports.time import Clock, RunIds
 from vane_runner.ports.transformer import Transformer
@@ -47,6 +48,7 @@ class CyclePorts:
     clock: Clock
     run_ids: RunIds
     scoring: Scoring | None = None
+    metrics: RunnerMetrics = field(default_factory=NullMetrics)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +102,7 @@ def run_cycle(
 
     """
     anomaly = anomaly or AnomalySettings()
+    started = ports.clock.monotonic()
     run_id = ports.run_ids.next_id()
     outcome = _guarded(ports, run_id, keep_snapshots, anomaly)
     finished_at = ports.clock.now()
@@ -113,6 +116,9 @@ def run_cycle(
         Quality(_dlq_rate(ports, finished_at, anomaly), outcome.lap_anomalies),
     )
     ports.health.write(health)
+    ports.metrics.cycle_finished(status.value, ports.clock.monotonic() - started)
+    if outcome.snapshot:
+        ports.metrics.published(finished_at)
     return CycleResult(
         run_id, status, outcome.error, outcome.row_counts or {}, outcome.snapshot, finished_at
     )

@@ -8,12 +8,13 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import boto3
 from botocore.config import Config
+from prometheus_client import CollectorRegistry
 
 from vane_config.adapters.process import heartbeat_from, polling_from
 from vane_config.adapters.signals import install_sighup
@@ -30,6 +31,7 @@ from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 from vane_runner.adapters.event_shutdown import EventShutdown, install_stop_signals
 from vane_runner.adapters.json_health import JsonHealthStore
 from vane_runner.adapters.null_dlq import NullDlqCounter
+from vane_runner.adapters.prometheus import PrometheusMetrics
 from vane_runner.adapters.s3_dlq import Boto3ObjectReader, S3DlqCounter
 from vane_runner.adapters.system_time import SystemClock, TimestampRunIds
 from vane_runner.app.loop import RunLoop
@@ -64,6 +66,7 @@ class Environment:
     s3: S3Config | None
     poll: bool
     beat: Callable[[], None]
+    metrics_port: int | None
 
 
 type PortsFactory = Callable[[Environment, RunnerSettings], CyclePorts]
@@ -78,10 +81,12 @@ def environment_from(env: Mapping[str, str]) -> Environment:
     letters, ``VANE_S3_ENDPOINT`` with ``VANE_S3_ACCESS_KEY``,
     ``VANE_S3_SECRET_KEY`` and ``VANE_S3_BUCKET`` (``bronze``). Also
     ``VANE_CONFIG_POLL`` (poll the settings file) and ``VANE_HEARTBEAT_FILE``
-    (touched around every cycle, for container healthchecks).
+    (touched around every cycle, for container healthchecks) and
+    ``VANE_METRICS_PORT`` (``run`` serves Prometheus metrics there).
     """
     project = Path(env.get("VANE_DBT_PROJECT_DIR", "warehouse"))
     endpoint = env.get("VANE_S3_ENDPOINT")
+    port = env.get("VANE_METRICS_PORT")
     return Environment(
         snapshot_dir=Path(env.get("VANE_SNAPSHOT_DIR", "var/snapshots")),
         config_dir=Path(env.get("VANE_CONFIG_DIR", "config")),
@@ -97,6 +102,7 @@ def environment_from(env: Mapping[str, str]) -> Environment:
         else None,
         poll=polling_from(env),
         beat=heartbeat_from(env),
+        metrics_port=int(port) if port else None,
     )
 
 
@@ -176,13 +182,27 @@ def _once(environment: Environment, ports_factory: PortsFactory) -> int:
     return 0
 
 
+def _metrics(ports: CyclePorts) -> PrometheusMetrics:
+    """Build the metrics, knowing the age of a snapshot published before a restart."""
+    metrics = PrometheusMetrics(CollectorRegistry(), SystemClock().now)
+    health = ports.health.read()
+    if health and health.last_success:
+        metrics.published(health.last_success.finished_at)
+    return metrics
+
+
 def _run(environment: Environment, ports_factory: PortsFactory) -> int:
     with _watched_settings(environment) as store:
         ports = ports_factory(environment, store.current())
+        metrics = _metrics(ports)
+        ports = replace(ports, metrics=metrics)
         shutdown = EventShutdown()
         restore_signals = install_stop_signals(shutdown)
+        port = environment.metrics_port
         try:
-            cycles = RunLoop(ports, store.current, SystemClock(), shutdown, environment.beat).run()
+            with metrics.serving(port) if port is not None else nullcontext():
+                loop = RunLoop(ports, store.current, SystemClock(), shutdown, environment.beat)
+                cycles = loop.run()
         finally:
             restore_signals()
     print(f"stopped after {cycles} cycles")

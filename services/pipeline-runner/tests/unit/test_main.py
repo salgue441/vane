@@ -1,5 +1,8 @@
 import json
+import socket
+import urllib.request
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -8,6 +11,7 @@ from vane_runner import main as cli
 from vane_runner.adapters.s3_dlq import S3DlqCounter
 from vane_runner.domain.build import BuildResult
 from vane_runner.domain.cycle import CyclePorts
+from vane_runner.domain.health import Attempt, AttemptStatus, Health, Success
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.testing import (
     FakeClock,
@@ -196,3 +200,51 @@ def test_the_console_script_exits_with_the_status_of_main(monkeypatch: pytest.Mo
         cli.run()
 
     assert exit_info.value.code == 3
+
+
+def test_run_serves_metrics_seeded_from_the_last_published_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pipeline-runner.yaml").write_text("interval_seconds: 1\n")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    published_at = datetime(2026, 1, 1, tzinfo=UTC)
+    health = MemoryHealthStore(
+        Health(
+            Attempt("old", AttemptStatus.SUCCESS, published_at, None),
+            Success("old", published_at),
+            {},
+            {},
+        )
+    )
+    scraped: list[str] = []
+
+    class Scraping:
+        def __init__(self, ports: CyclePorts, *_: object) -> None:
+            pass
+
+        def run(self) -> int:
+            url = f"http://127.0.0.1:{port}/metrics"
+            with urllib.request.urlopen(url, timeout=5) as response:
+                scraped.append(response.read().decode())
+            return 0
+
+    def factory(_environment: cli.Environment, _settings: RunnerSettings) -> CyclePorts:
+        return CyclePorts(
+            ScriptedTransformer(),
+            RecordingPublisher(),
+            health,
+            FixedDlq(),
+            FakeClock(),
+            SequenceRunIds(),
+        )
+
+    monkeypatch.setattr(cli, "RunLoop", Scraping)
+    env = {"VANE_CONFIG_DIR": str(tmp_path), "VANE_METRICS_PORT": str(port)}
+
+    assert cli.main(["run"], env, ports_factory=factory) == 0
+    age = next(
+        line for line in scraped[0].splitlines() if line.startswith("vane_runner_snapshot_age")
+    )
+    assert float(age.split()[1]) > 86_400
