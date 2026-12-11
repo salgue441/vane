@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import Field
 
 from vane_config.domain.settings import Settings
+from vane_replayer.domain.chaos import ChaosSettings
 
 
 class ReplayerSettings(Settings):
@@ -20,6 +21,7 @@ class ReplayerSettings(Settings):
         speed: Simulated seconds per wall-clock second.
         max_idle_seconds: Cap on the wall-clock wait between two events.
         batch_size: Rows per bulk upsert during backfill.
+        chaos: Faults injected into the live replay; all off by default.
 
     """
 
@@ -27,3 +29,4 @@ class ReplayerSettings(Settings):
     speed: Annotated[float, Field(gt=0)] = 600.0
     max_idle_seconds: Annotated[float, Field(ge=0)] = 5.0
     batch_size: Annotated[int, Field(gt=0)] = 1000
+    chaos: ChaosSettings = Field(default_factory=ChaosSettings)

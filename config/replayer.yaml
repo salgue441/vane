@@ -4,3 +4,17 @@ live_season: 2024        # first season replayed live; earlier seasons are backf
 speed: 600.0             # simulated seconds per wall-clock second
 max_idle_seconds: 5.0    # cap on the wall-clock wait between two events
 batch_size: 1000         # rows per bulk upsert during backfill
+
+# Fault injection into the live replay (never the backfill). All off by default.
+# Row faults add a bad row next to a real one and leave the real one alone.
+# Reloadable: a change applies from the next batch of events.
+chaos:
+  seed: 0                          # same seed and data, same faults
+  non_positive_lap_time_rate: 0.0  # share of laps shadowed by a zero or negative time
+  null_reference_rate: 0.0         # share of entries shadowed by one without driver or session
+  unknown_status_rate: 0.0         # share of entries shadowed by one with a made-up status
+  lap_number_rate: 0.0             # share of laps shadowed by a repeated or late lap number
+  schema_drift:                    # a column appears on a table and is dropped again
+    rate: 0.0                      # chance per event that a drift starts; 1.0 keeps it on
+    table: pit_stops
+    duration_events: 200           # events a drift lasts
