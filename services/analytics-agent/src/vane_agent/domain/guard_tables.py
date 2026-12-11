@@ -105,7 +105,7 @@ def _table_functions(tree: exp.Expr) -> Iterator[exp.Func]:
 def _is_allowed_function(function: exp.Func) -> bool:
     if isinstance(function, exp.GenerateSeries | exp.Unnest):
         return True
-    return isinstance(function, exp.Anonymous) and function.name.lower() in ALLOWED_TABLE_FUNCTIONS
+    return isinstance(function, exp.Anonymous) and fold(function.name) in ALLOWED_TABLE_FUNCTIONS
 
 
 def _in_main(table: exp.Table) -> bool:

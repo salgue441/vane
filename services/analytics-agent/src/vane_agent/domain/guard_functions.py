@@ -14,6 +14,7 @@ from sqlglot import exp
 
 from vane_agent.domain.guard_paths import looks_like_path
 from vane_agent.domain.guard_structure import RuleContext
+from vane_agent.domain.names import fold
 from vane_agent.domain.results import GuardViolation
 
 MAX_STRING_SIZE = 10_000
@@ -102,9 +103,14 @@ def bounds_string_growth(tree: exp.Expr, _context: RuleContext) -> tuple[GuardVi
 
 
 def function_name(node: exp.Func) -> str:
-    """Return the lower-case SQL name of a function call."""
+    """Return the SQL name of a function call with ASCII letters lowercased.
+
+    DuckDB folds only ASCII when it looks a name up, so ``str.lower`` would make
+    a name such as one spelled with the Kelvin sign equal to a built-in here
+    while the engine keeps them apart.
+    """
     name = node.name if isinstance(node, exp.Anonymous) else node.sql_name()
-    return name.lower()
+    return fold(name)
 
 
 def _is_external(name: str) -> bool:
