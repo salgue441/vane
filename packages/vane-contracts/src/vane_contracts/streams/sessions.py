@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime
 
-from vane_contracts.streams.common import OperationalRecord, Position
+from vane_contracts.streams.common import NonNegativeInt, OperationalRecord, Position
 
 
 class SessionType(StrEnum):
@@ -41,7 +41,8 @@ class SessionV1(OperationalRecord):
     Attributes:
         round_id: Round the session belongs to.
         type: Kind of session.
-        number: One-based ordinal among sessions of the same type.
+        number: One-based ordinal of the session; zero when the source never
+            numbered it, as for cancelled sessions.
         starts_at: Scheduled start, if known.
         scheduled_laps: Scheduled distance in laps, if known.
         status: Lifecycle state.
@@ -50,7 +51,7 @@ class SessionV1(OperationalRecord):
 
     round_id: UUID
     type: SessionType
-    number: Position
+    number: NonNegativeInt
     starts_at: AwareDatetime | None
     scheduled_laps: Position | None
     status: SessionStatus
