@@ -14,6 +14,7 @@ from pathlib import Path
 
 import psycopg
 
+from vane_config.adapters.process import heartbeat_from, polling_from
 from vane_config.adapters.signals import install_sighup
 from vane_config.adapters.watcher import start_watching
 from vane_config.adapters.yaml_file import YamlFileSource
@@ -49,15 +50,34 @@ class Environment:
     data_dir: Path
     config_dir: Path
     pg_dsn: str | None
+    dump_dir: Path | None
+    poll: bool
+    beat: Callable[[], None]
 
 
 def environment_from(env: Mapping[str, str]) -> Environment:
-    """Read ``VANE_DATA_DIR``, ``VANE_CONFIG_DIR`` and ``VANE_PG_DSN``."""
+    """Read the ``VANE_*`` variables the replayer uses.
+
+    ``VANE_DATA_DIR`` (``data``), ``VANE_CONFIG_DIR`` (``config``),
+    ``VANE_PG_DSN``, ``VANE_DUMP_DIR`` (a CSV directory used instead of the
+    latest fetched dump, e.g. the committed fixture), ``VANE_CONFIG_POLL``
+    (poll the settings file) and ``VANE_HEARTBEAT_FILE`` (touched while
+    working, for container healthchecks).
+    """
+    dump_dir = env.get("VANE_DUMP_DIR")
     return Environment(
         data_dir=Path(env.get("VANE_DATA_DIR", "data")),
         config_dir=Path(env.get("VANE_CONFIG_DIR", "config")),
         pg_dsn=env.get("VANE_PG_DSN"),
+        dump_dir=Path(dump_dir) if dump_dir else None,
+        poll=polling_from(env),
+        beat=heartbeat_from(env),
     )
+
+
+def dump_dir_for(args: argparse.Namespace, environment: Environment) -> Path:
+    """Pick the CSV directory: ``--dump-dir``, then ``VANE_DUMP_DIR``, then the latest fetch."""
+    return args.dump_dir or environment.dump_dir or latest_dump_dir(environment.data_dir)
 
 
 def user_agent() -> str:
@@ -91,16 +111,17 @@ class Runtime:
     store: PostgresStore
     progress: PostgresProgressStore
     settings: SettingsStore[ReplayerSettings]
+    beat: Callable[[], None]
 
 
 @contextmanager
 def _runtime(args: argparse.Namespace, environment: Environment) -> Iterator[Runtime]:
-    dump_dir = args.dump_dir or latest_dump_dir(environment.data_dir)
+    dump_dir = dump_dir_for(args, environment)
     if not environment.pg_dsn:
         raise ValueError("VANE_PG_DSN is not set")
     config_path = environment.config_dir / "replayer.yaml"
     settings = SettingsStore(ReplayerSettings, YamlFileSource(config_path))
-    watcher = start_watching(settings, config_path)
+    watcher = start_watching(settings, config_path, poll=environment.poll)
     restore_sighup = install_sighup(settings)
     try:
         with psycopg.connect(environment.pg_dsn, autocommit=True) as connection:
@@ -109,6 +130,7 @@ def _runtime(args: argparse.Namespace, environment: Environment) -> Iterator[Run
                 PostgresStore(connection),
                 PostgresProgressStore(connection),
                 settings,
+                environment.beat,
             )
     finally:
         restore_sighup()
@@ -116,7 +138,9 @@ def _runtime(args: argparse.Namespace, environment: Environment) -> Iterator[Run
 
 
 def _backfill(runtime: Runtime) -> None:
-    report = Backfill(runtime.reader, runtime.store, runtime.settings, SystemClock()).run()
+    report = Backfill(
+        runtime.reader, runtime.store, runtime.settings, SystemClock(), runtime.beat
+    ).run()
     rows = sum(report.rows.values())
     print(f"backfill: {rows} rows in {report.elapsed_seconds:.1f}s")
 
@@ -129,6 +153,7 @@ def _live(runtime: Runtime) -> None:
         settings=runtime.settings,
         sleeper=SystemSleeper(),
         clock=SystemClock(),
+        beat=runtime.beat,
     ).run()
     print(
         f"live: {report.sessions} sessions, {report.events} events in {report.elapsed_seconds:.1f}s"

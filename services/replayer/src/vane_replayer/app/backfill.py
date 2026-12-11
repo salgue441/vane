@@ -1,7 +1,7 @@
 """Backfill: load reference data and every season before the live one."""
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import batched
 
@@ -32,15 +32,22 @@ class BackfillReport:
 class BulkWriter:
     """Upserts rows in chunks and counts them per table."""
 
-    def __init__(self, store: OperationalStore, batch_size: int) -> None:
-        """Write to ``store`` in chunks of ``batch_size`` rows."""
+    def __init__(
+        self,
+        store: OperationalStore,
+        batch_size: int,
+        beat: Callable[[], None] = lambda: None,
+    ) -> None:
+        """Write to ``store`` in chunks of ``batch_size`` rows, calling ``beat`` per chunk."""
         self._store = store
         self._batch_size = batch_size
+        self._beat = beat
         self.counts: Counter[Table] = Counter()
 
     def write(self, table: Table, rows: Iterable[Row]) -> None:
         """Upsert ``rows`` into ``table`` in chunks."""
         for chunk in batched(rows, self._batch_size, strict=False):
+            self._beat()
             self._store.upsert(table, chunk)
             self.counts[table] += len(chunk)
 
@@ -61,8 +68,10 @@ class Backfill:
         store: OperationalStore,
         settings: SettingsStore[ReplayerSettings],
         clock: Clock,
+        beat: Callable[[], None] = lambda: None,
     ) -> None:
-        """Wire the backfill to its ports."""
+        """Wire the backfill to its ports; ``beat`` signals liveness during long loads."""
+        self._beat = beat
         self._reader = reader
         self._store = store
         self._settings = settings
@@ -77,7 +86,7 @@ class Backfill:
         settings = self._settings.current()
         started = self._clock.monotonic()
         catalog = Catalog(self._reader)
-        writer = BulkWriter(self._store, settings.batch_size)
+        writer = BulkWriter(self._store, settings.batch_size, self._beat)
         load_reference(catalog, writer)
         scope = catalog.scope(lambda year: year < settings.live_season)
         self._load_seasons(catalog, scope, writer)

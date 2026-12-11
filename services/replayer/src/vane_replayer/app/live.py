@@ -1,6 +1,6 @@
 """Live replay: apply a season's sessions as events on a simulated clock."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from operator import attrgetter
@@ -65,8 +65,10 @@ class LiveReplay:
         settings: SettingsStore[ReplayerSettings],
         sleeper: Sleeper,
         clock: Clock,
+        beat: Callable[[], None] = lambda: None,
     ) -> None:
-        """Wire the replay to its ports."""
+        """Wire the replay to its ports; ``beat`` signals liveness before each batch."""
+        self._beat = beat
         self._reader = reader
         self._store = store
         self._progress = progress
@@ -91,7 +93,7 @@ class LiveReplay:
         started = self._clock.monotonic()
         settings = self._settings.current()
         catalog = Catalog(self._reader)
-        load_reference(catalog, BulkWriter(self._store, settings.batch_size))
+        load_reference(catalog, BulkWriter(self._store, settings.batch_size, self._beat))
         scope = catalog.scope(lambda year: year == settings.live_season)
         schedule = build_schedule(catalog, scope)
         first, done = resume_point(self._progress.load(), schedule)
@@ -107,6 +109,7 @@ class LiveReplay:
         done = start
         for at_ms, group in groupby(session.events[start:], key=attrgetter("at_ms")):
             batch = list(group)
+            self._beat()
             self._pacer.wait_until(at_ms, self._settings.current())
             done += len(batch)
             with self._store.transaction():

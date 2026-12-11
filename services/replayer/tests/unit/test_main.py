@@ -15,6 +15,24 @@ def test_environment_defaults() -> None:
     assert environment.data_dir == Path("data")
     assert environment.config_dir == Path("config")
     assert environment.pg_dsn is None
+    assert environment.dump_dir is None
+    assert environment.poll is False
+
+
+def test_environment_reads_fixture_mode_polling_and_heartbeat(tmp_path: Path) -> None:
+    beat_file = tmp_path / "hb"
+    environment = cli.environment_from(
+        {
+            "VANE_DUMP_DIR": "/fixture",
+            "VANE_CONFIG_POLL": "1",
+            "VANE_HEARTBEAT_FILE": str(beat_file),
+        }
+    )
+
+    assert environment.dump_dir == Path("/fixture")
+    assert environment.poll is True
+    environment.beat()
+    assert beat_file.is_file()
 
 
 def test_environment_reads_the_documented_variables() -> None:
@@ -116,3 +134,25 @@ def test_console_entry_point_exits_with_the_command_status(
         cli.run()
 
     assert raised.value.code == 7
+
+
+def test_the_dump_dir_variable_selects_the_source_over_the_fetched_dump(tmp_path: Path) -> None:
+    args = cli.build_parser().parse_args(["run"])
+    fetched = tmp_path / "data" / "jolpica" / "abc"
+    fetched.mkdir(parents=True)
+    env = cli.environment_from({"VANE_DATA_DIR": str(tmp_path / "data"), "VANE_DUMP_DIR": "/fx"})
+
+    assert cli.dump_dir_for(args, env) == Path("/fx")
+
+
+def test_the_option_beats_the_variable_and_the_fetched_dump_is_the_fallback(
+    tmp_path: Path,
+) -> None:
+    fetched = tmp_path / "jolpica" / "abc"
+    fetched.mkdir(parents=True)
+    plain = cli.environment_from({"VANE_DATA_DIR": str(tmp_path)})
+    with_var = cli.environment_from({"VANE_DUMP_DIR": "/fx"})
+
+    option = cli.build_parser().parse_args(["run", "--dump-dir", "/opt"])
+    assert cli.dump_dir_for(option, with_var) == Path("/opt")
+    assert cli.dump_dir_for(cli.build_parser().parse_args(["run"]), plain) == fetched

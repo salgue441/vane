@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
@@ -33,7 +33,9 @@ class Harness:
         self.store = FakeStore()
         self.progress = MemoryProgress()
 
-    def replay(self, sleeper: RecordingSleeper | None = None) -> RecordingSleeper:
+    def replay(
+        self, sleeper: RecordingSleeper | None = None, beat: Callable[[], None] = lambda: None
+    ) -> RecordingSleeper:
         sleeper = sleeper or RecordingSleeper()
         LiveReplay(
             reader=CsvDumpReader(FIXTURE),
@@ -42,6 +44,7 @@ class Harness:
             settings=self.settings,
             sleeper=sleeper,
             clock=StepClock(),
+            beat=beat,
         ).run()
         return sleeper
 
@@ -245,3 +248,10 @@ def test_each_batch_and_its_progress_are_written_in_one_transaction() -> None:
 
     assert store.transactions > 1000
     assert progress.saved_outside_transaction == 0
+
+
+def test_the_replay_beats_for_every_event_batch() -> None:
+    beats: list[None] = []
+    sleeper = Harness().replay(beat=lambda: beats.append(None))
+
+    assert len(beats) >= len(sleeper.waits) > 0

@@ -102,3 +102,14 @@ def test_writes_are_chunked_by_batch_size() -> None:
 
     assert max(store.batch_sizes) == 7
     assert len(store.table(Table.LAPS)) == 1886
+
+
+def test_the_backfill_beats_for_every_chunk_written() -> None:
+    beats: list[None] = []
+    settings = SettingsStore(ReplayerSettings, StubSource({"live_season": 2025}))
+
+    report = Backfill(
+        CsvDumpReader(FIXTURE), FakeStore(), settings, StepClock(), beat=lambda: beats.append(None)
+    ).run()
+
+    assert len(beats) >= len(report.rows)
