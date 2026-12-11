@@ -2,8 +2,10 @@
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 import pytest
@@ -31,6 +33,9 @@ from vane_models.domain.chat import ChatRequest
 from vane_models.domain.errors import ModelOutputError, ProviderUnavailableError
 from vane_models.testing import Scripted, ScriptedChatModel
 from vane_snapshots import SnapshotRef
+
+if TYPE_CHECKING:
+    from langgraph.checkpoint.sqlite import SqliteSaver
 
 REPO = Path(__file__).resolve().parents[4]
 GLOSSARY = Glossary.model_validate(YamlFileSource(REPO / "config" / "glossary.yaml").read())
@@ -80,8 +85,8 @@ class Rig:
         }
         self._source = DirectorySnapshots(self.snapshots)
         self._index = SchemaIndexCache()
-        self._checkpointer = open_checkpointer(self.state)
-        self.service = AgentService(self._checkpointer, self.pin)
+        self.savers: list[SqliteSaver] = []
+        self.service = self.restart()
 
     def pin(self) -> AgentDeps:
         return AgentDeps(
@@ -96,6 +101,16 @@ class Rig:
             now=lambda: NOW,
         )
 
+    def close(self) -> None:
+        for saver in self.savers:
+            saver.conn.close()
+
+    def restart(self, **options: int) -> AgentService:
+        """A second service over the same checkpoint file."""
+        saver = open_checkpointer(self.state)
+        self.savers.append(saver)
+        return AgentService(saver, self.pin, **options)
+
     def script(self, *responses: Scripted) -> None:
         self.chat.queue(*responses)
 
@@ -104,11 +119,12 @@ class Rig:
 
 
 @pytest.fixture
-def rig(tmp_path: Path) -> Rig:
+def rig(tmp_path: Path) -> Iterator[Rig]:
     built = Rig(tmp_path)
     build_gold_snapshot(built.snapshots)
     write_health(built.snapshots, finished_at=NOW - timedelta(minutes=1))
-    return built
+    yield built
+    built.close()
 
 
 def test_a_question_is_answered_with_its_sql(rig: Rig) -> None:
@@ -163,7 +179,7 @@ def test_a_query_the_guard_rejects_is_repaired_and_never_run(rig: Rig) -> None:
     assert answer.result is not None
     assert len(rig.engine.executed) == 1
     assert "DROP" not in rig.engine.executed[0]
-    assert "not_a_select" in rig.prompt(1)
+    assert "write_or_ddl" in rig.prompt(1)
 
 
 def test_three_failures_are_admitted(rig: Rig) -> None:
@@ -239,7 +255,7 @@ def test_an_ambiguous_question_is_asked_back_and_resumed(rig: Rig) -> None:
 
 def test_a_clarification_survives_a_restart(rig: Rig) -> None:
     query_id = rig.service.ask("Who was fastest?").query_id
-    restarted = AgentService(open_checkpointer(rig.state), rig.pin)
+    restarted = rig.restart()
     rig.script(reply(WINS))
 
     assert restarted.clarify(query_id, "race pace").answer.result is not None
@@ -262,7 +278,7 @@ def test_a_clarification_is_answered_only_once_and_only_with_an_option(rig: Rig)
 
 
 def test_only_so_many_clarifications_wait(rig: Rig) -> None:
-    service = AgentService(rig._checkpointer, rig.pin, max_pending=1)
+    service = rig.restart(max_pending=1)
     old = service.ask("Who was fastest?").query_id
     service.ask("Who was fastest?")
 
@@ -275,8 +291,11 @@ def test_finished_questions_leave_nothing_in_the_checkpoint_store(rig: Rig) -> N
 
     rig.service.ask("How many race wins does each driver have?")
 
-    with sqlite3.connect(rig.state) as connection:
+    connection = sqlite3.connect(rig.state)
+    try:
         assert connection.execute("SELECT count(*) FROM checkpoints").fetchone() == (0,)
+    finally:
+        connection.close()
 
 
 @pytest.mark.parametrize(
@@ -422,6 +441,7 @@ def test_without_a_snapshot_the_agent_says_there_is_no_data(tmp_path: Path) -> N
     rig = Rig(tmp_path)
 
     answer = rig.service.ask("How many race wins does each driver have?").answer
+    rig.close()
 
     assert answer.route is Route.ANSWER
     assert "No data is available yet" in answer.text
@@ -457,4 +477,3 @@ def test_an_unreachable_model_is_an_error_not_an_answer(rig: Rig) -> None:
 
     with pytest.raises(ProviderUnavailableError):
         rig.service.ask("How many race wins does each driver have?")
-
