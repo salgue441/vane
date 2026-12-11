@@ -60,7 +60,7 @@ def test_unknown_enum_value_is_rejected(
     result = validate("sessions", make_payload("sessions", **{column: value}))
 
     assert isinstance(result, Violation)
-    assert result.reason is ViolationReason.INVALID_VALUE
+    assert result.reason is ViolationReason.UNKNOWN_VALUE
     assert column in result.detail
 
 

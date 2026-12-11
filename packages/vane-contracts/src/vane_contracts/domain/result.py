@@ -7,12 +7,21 @@ from vane_contracts.domain.base import Contract
 
 
 class ViolationReason(StrEnum):
-    """Why a payload failed validation, from most to least specific."""
+    """Why a payload failed validation, from most to least specific.
+
+    ``UNKNOWN_FIELD`` and ``MISSING_FIELD`` mean the shape drifted.
+    ``NULL_REFERENCE`` is a ``*_id`` field that is null, ``UNKNOWN_VALUE`` a
+    value outside a fixed vocabulary and ``NON_POSITIVE_DURATION`` a ``*_ms``
+    field that is zero or negative. ``INVALID_VALUE`` is any other bad value.
+    """
 
     UNKNOWN_STREAM = "unknown_stream"
     UNKNOWN_VERSION = "unknown_version"
     UNKNOWN_FIELD = "unknown_field"
     MISSING_FIELD = "missing_field"
+    NULL_REFERENCE = "null_reference"
+    UNKNOWN_VALUE = "unknown_value"
+    NON_POSITIVE_DURATION = "non_positive_duration"
     INVALID_VALUE = "invalid_value"
 
 

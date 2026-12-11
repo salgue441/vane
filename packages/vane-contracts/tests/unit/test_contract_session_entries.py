@@ -62,7 +62,7 @@ def test_every_status_is_accepted(make_payload: Build, validate: Validate, statu
 def test_unknown_status_is_rejected(make_payload: Build, validate: Validate) -> None:
     result = _violation(validate, make_payload("session_entries", status="exploded"))
 
-    assert result.reason is ViolationReason.INVALID_VALUE
+    assert result.reason is ViolationReason.UNKNOWN_VALUE
     assert "status" in result.detail
 
 
@@ -106,8 +106,6 @@ def test_grid_zero_means_pit_lane_start(make_payload: Build, validate: Validate)
         ("car_number", -1),
         ("position", 0),
         ("fastest_lap_rank", 0),
-        ("time_ms", 0),
-        ("time_ms", -1),
         ("laps_completed", -1),
     ],
 )
@@ -118,6 +116,16 @@ def test_out_of_range_values_are_rejected(
 
     assert result.reason is ViolationReason.INVALID_VALUE
     assert column in result.detail
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_a_non_positive_race_time_is_a_non_positive_duration(
+    make_payload: Build, validate: Validate, value: int
+) -> None:
+    result = _violation(validate, make_payload("session_entries", time_ms=value))
+
+    assert result.reason is ViolationReason.NON_POSITIVE_DURATION
+    assert "time_ms" in result.detail
 
 
 def test_car_number_zero_is_a_real_number(make_payload: Build, validate: Validate) -> None:

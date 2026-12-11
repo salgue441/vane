@@ -53,7 +53,7 @@ def test_non_positive_duration_is_rejected(
 ) -> None:
     result = _violation(validate, make_payload("pit_stops", duration_ms=duration))
 
-    assert result.reason is ViolationReason.INVALID_VALUE
+    assert result.reason is ViolationReason.NON_POSITIVE_DURATION
     assert "duration_ms" in result.detail
 
 

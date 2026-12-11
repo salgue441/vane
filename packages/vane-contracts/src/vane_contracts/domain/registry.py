@@ -13,12 +13,18 @@ _ROOT = "<root>"
 _REASON_BY_ERROR_TYPE = {
     "extra_forbidden": ViolationReason.UNKNOWN_FIELD,
     "missing": ViolationReason.MISSING_FIELD,
+    "enum": ViolationReason.UNKNOWN_VALUE,
 }
 _PRECEDENCE = (
     ViolationReason.UNKNOWN_FIELD,
     ViolationReason.MISSING_FIELD,
+    ViolationReason.NULL_REFERENCE,
+    ViolationReason.UNKNOWN_VALUE,
+    ViolationReason.NON_POSITIVE_DURATION,
     ViolationReason.INVALID_VALUE,
 )
+_REFERENCE_SUFFIX = "_id"
+_DURATION_SUFFIX = "_ms"
 
 
 class UnknownStreamError(LookupError):
@@ -130,19 +136,31 @@ def _parse(stream: str, version: int, model: type[Contract], payload: object) ->
     try:
         return Valid(stream, version, model.model_validate_json(text))
     except ValidationError as error:
-        reason, detail = _summarise(error.errors(include_input=False, include_url=False))
+        errors = error.errors(include_input=False, include_url=False)
+        reason, detail = _summarise(errors, payload)
         return Violation(stream, version, reason, detail, payload)
 
 
-def _summarise(errors: Sequence[ErrorDetails]) -> tuple[ViolationReason, str]:
-    reasons = {_reason_of(error) for error in errors}
+def _summarise(errors: Sequence[ErrorDetails], payload: object) -> tuple[ViolationReason, str]:
+    reasons = {_reason_of(error, payload) for error in errors}
     reason = next(r for r in _PRECEDENCE if r in reasons)
     detail = "; ".join(f"{_path_of(error)}: {error['type']}" for error in errors)
     return reason, detail
 
 
-def _reason_of(error: ErrorDetails) -> ViolationReason:
-    return _REASON_BY_ERROR_TYPE.get(error["type"], ViolationReason.INVALID_VALUE)
+def _reason_of(error: ErrorDetails, payload: object) -> ViolationReason:
+    if known := _REASON_BY_ERROR_TYPE.get(error["type"]):
+        return known
+    field = _path_of(error)
+    if field.endswith(_REFERENCE_SUFFIX) and _is_null(payload, field):
+        return ViolationReason.NULL_REFERENCE
+    if field.endswith(_DURATION_SUFFIX) and error["type"] == "greater_than":
+        return ViolationReason.NON_POSITIVE_DURATION
+    return ViolationReason.INVALID_VALUE
+
+
+def _is_null(payload: object, field: str) -> bool:
+    return isinstance(payload, dict) and field in payload and payload[field] is None
 
 
 def _path_of(error: ErrorDetails) -> str:

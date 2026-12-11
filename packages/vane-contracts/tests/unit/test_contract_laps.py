@@ -72,7 +72,7 @@ def test_non_positive_lap_time_is_rejected(
 ) -> None:
     result = _violation(validate, make_payload("laps", lap_time_ms=lap_time))
 
-    assert result.reason is ViolationReason.INVALID_VALUE
+    assert result.reason is ViolationReason.NON_POSITIVE_DURATION
     assert "lap_time_ms" in result.detail
 
 
