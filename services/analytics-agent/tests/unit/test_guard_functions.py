@@ -2,13 +2,13 @@ from collections.abc import Callable, Iterable
 
 import pytest
 from sqlglot import exp
+
+from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.guard_functions import (
     bounds_string_growth,
     calls_no_forbidden_function,
     passes_no_path_to_unknown_functions,
 )
-
-from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.guard_parse import parse_single
 from vane_agent.domain.guard_structure import RuleContext
 from vane_agent.domain.results import GuardViolation
@@ -42,6 +42,7 @@ def run(rule: Rule, sql: str, catalog: Catalog) -> set[GuardViolation]:
         "SELECT * FROM st_read('x')",
         "SELECT * FROM scan_anything('x')",
         "SELECT * FROM some_table_scan('x')",
+        "SELECT load_extension('x')",
     ],
 )
 def test_functions_that_read_files_or_the_network_are_external_access(
@@ -66,7 +67,6 @@ def test_functions_that_read_files_or_the_network_are_external_access(
         "SELECT nextval('s')",
         "SELECT currval('s')",
         "SELECT write_log('x')",
-        "SELECT load_extension('x')",
         "SELECT bar(1, 0, 2, 10)",
     ],
 )
