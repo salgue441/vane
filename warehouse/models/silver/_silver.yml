@@ -1,0 +1,250 @@
+version: 2
+sources:
+  - name: bronze
+    description: >
+      Parquet files written by the contract consumer under
+      <bronze_root>/<table>/dt=YYYY-MM-DD/. Read through the bronze() macro,
+      which tolerates tables that have no files yet.
+    tables:
+      - name: circuits
+      - name: drivers
+      - name: teams
+      - name: seasons
+      - name: rounds
+      - name: sessions
+      - name: session_entries
+      - name: laps
+      - name: pit_stops
+      - name: reference_driver_standings
+      - name: reference_team_standings
+
+models:
+  - name: stg_circuits
+    description: >
+      Circuits, one row per circuit (latest known state, including rows flagged deleted). Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+  - name: stg_drivers
+    description: >
+      Drivers, one row per driver. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+  - name: stg_teams
+    description: >
+      Teams (constructors), one row per team. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+  - name: stg_seasons
+    description: >
+      Championship seasons, one row per year. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+  - name: stg_rounds
+    description: >
+      Rounds (race weekends) of a season, one row per round. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: season_id
+        description: Identifier of the related seasons row.
+        data_tests:
+          - not_null
+      - name: circuit_id
+        description: Identifier of the related circuits row.
+        data_tests:
+          - not_null
+  - name: stg_sessions
+    description: >
+      Sessions of a round (race, sprint, qualifying parts, practice), one row per session. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: round_id
+        description: Identifier of the related rounds row.
+        data_tests:
+          - not_null
+      - name: type
+        description: Session type.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [R, SR, Q1, Q2, Q3, QB, QA, QO, SQ1, SQ2, SQ3, FP1, FP2, FP3]
+      - name: status
+        description: Lifecycle state of the session.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [scheduled, live, finished]
+  - name: stg_session_entries
+    description: >
+      One driver's participation and classification in a session, one row per entry. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_id
+        description: Identifier of the related sessions row.
+        data_tests:
+          - not_null
+      - name: driver_id
+        description: Identifier of the related drivers row.
+        data_tests:
+          - not_null
+      - name: team_id
+        description: Identifier of the related teams row.
+        data_tests:
+          - not_null
+      - name: status
+        description: How the session ended for the entry; null for non-race sessions and for old data.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [finished, lapped, accident, retired, disqualified, did_not_start, did_not_qualify, did_not_prequalify]
+  - name: stg_laps
+    description: >
+      Laps, one row per entry and lap number. The lap-level flag set by the stewards is is_lap_deleted; is_deleted is the change-data-capture delete flag. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_entry_id
+        description: Identifier of the related session_entries row.
+        data_tests:
+          - not_null
+  - name: stg_pit_stops
+    description: >
+      Pit stops, one row per entry and stop number. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_entry_id
+        description: Identifier of the related session_entries row.
+        data_tests:
+          - not_null
+  - name: stg_reference_driver_standings
+    description: >
+      Official driver championship standings after each race, taken from the source and used only to reconcile computed standings. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: season_id
+        description: Identifier of the related seasons row.
+        data_tests:
+          - not_null
+      - name: round_id
+        description: Identifier of the related rounds row.
+        data_tests:
+          - not_null
+      - name: driver_id
+        description: Identifier of the related drivers row.
+        data_tests:
+          - not_null
+  - name: stg_reference_team_standings
+    description: >
+      Official team championship standings after each race, taken from the source and used only to reconcile computed standings. Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: season_id
+        description: Identifier of the related seasons row.
+        data_tests:
+          - not_null
+      - name: round_id
+        description: Identifier of the related rounds row.
+        data_tests:
+          - not_null
+      - name: team_id
+        description: Identifier of the related teams row.
+        data_tests:
+          - not_null
