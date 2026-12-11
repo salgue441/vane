@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,55 @@ def test_detectors() -> None:
         _section("isolation_forest", model="", options={"random_state": 3}), {}
     )
     assert isinstance(forest, IsolationForestDetector)
+
+
+@pytest.mark.parametrize(
+    ("kind", "section", "message"),
+    [
+        (
+            "chat",
+            _section("openai_compatible", base_url="http://h", options={"strict_schema": "yes"}),
+            "strict_schema",
+        ),
+        (
+            "chat",
+            _section("openai_compatible", base_url="http://h", options={"max_tokens_field": 3}),
+            "max_tokens_field",
+        ),
+        ("embedder", _section("hashing", options={"dimension": True}), "dimension"),
+        (
+            "detector",
+            _section("robust_zscore", model="", options={"threshold": "high"}),
+            "threshold",
+        ),
+        (
+            "detector",
+            _section("isolation_forest", model="", options={"contamination": [1]}),
+            "contamination",
+        ),
+        (
+            "classifier",
+            _section("rules", model="", options={"default_label": "d", "rules": "x"}),
+            "rules",
+        ),
+        (
+            "classifier",
+            _section(
+                "rules", model="", options={"default_label": "d", "rules": [{"keywords": ["a"]}]}
+            ),
+            "label",
+        ),
+    ],
+)
+def test_invalid_options_are_rejected_with_the_option_name(
+    kind: str, section: ModelSection, message: str
+) -> None:
+    registry = default_registry()
+    creators: dict[str, Callable[[], object]] = {
+        "chat": lambda: registry.create_chat(section, {}),
+        "embedder": lambda: registry.create_embedder(section, {}),
+        "detector": lambda: registry.create_detector(section, {}),
+        "classifier": lambda: registry.create_classifier(section, {}, HashingEmbedder(4)),
+    }
+    with pytest.raises(ValueError, match=message):
+        creators[kind]()

@@ -1,5 +1,6 @@
 """Helpers shared by the HTTP embedders."""
 
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
 from vane_models.domain.embedding import Embedding
@@ -28,7 +29,7 @@ def _to_vector(entry: object) -> Embedding:
     return tuple(float(x) for x in entry)
 
 
-class BatchedEmbedder:
+class BatchedEmbedder(ABC):
     """Splits input into batches, checks dimensions and learns the dimension lazily.
 
     Subclasses give ``_embed_batch``; the public behaviour is the ``Embedder`` port.
@@ -65,8 +66,10 @@ class BatchedEmbedder:
             vectors.extend(self._checked(self._embed_batch(batch)))
         return vectors
 
+    @abstractmethod
     def _embed_batch(self, texts: list[str]) -> list[Embedding]:
-        raise NotImplementedError
+        """Embed one batch with the provider."""
+        ...
 
     def _checked(self, vectors: list[Embedding]) -> list[Embedding]:
         for vector in vectors:

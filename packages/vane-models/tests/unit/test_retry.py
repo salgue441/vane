@@ -133,3 +133,8 @@ def test_embedder_retries_and_exposes_dimension() -> None:
     assert embedder.embed(["a"]) == [(1.0, 2.0)]
     assert embedder.dimension == 2
     assert inner.calls == 3
+
+
+def test_policy_rejects_negative_delays() -> None:
+    with pytest.raises(ValueError, match="delays"):
+        RetryPolicy(base_delay_seconds=-1.0)

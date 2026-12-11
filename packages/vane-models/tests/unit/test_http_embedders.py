@@ -120,3 +120,9 @@ def test_openai_index_gaps_are_an_output_error() -> None:
     reply = {"data": [{"index": 5, "embedding": [1.0]}]}
     with pytest.raises(ModelOutputError):
         _make("openai", lambda _: httpx.Response(200, json=reply)).embed(["a"])
+
+
+@pytest.mark.parametrize("kwargs", [{"batch_size": 0}, {"dimension": 0}])
+def test_sizes_must_be_positive(shape: str, kwargs: dict[str, int]) -> None:
+    with pytest.raises(ValueError, match="positive"):
+        _make(shape, _Server(shape), **kwargs)
