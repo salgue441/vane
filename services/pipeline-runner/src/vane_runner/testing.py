@@ -140,6 +140,7 @@ class FakeShutdown:
         self._stop_after_waits = stop_after_waits
         self._requested = False
         self.waits: list[float] = []
+        self.on_wait: Callable[[int], None] = lambda _count: None
 
     @property
     def requested(self) -> bool:
@@ -154,6 +155,7 @@ class FakeShutdown:
         """Record the wait, advance the clock by it and report whether to stop."""
         self.waits.append(timeout)
         self._clock.advance(timeout)
+        self.on_wait(len(self.waits))
         if self._stop_after_waits is not None and len(self.waits) >= self._stop_after_waits:
             self._requested = True
         return self._requested
