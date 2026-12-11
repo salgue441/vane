@@ -1,0 +1,156 @@
+"""In-memory fakes of the runner's ports, for tests of code that depends on them."""
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from vane_runner.domain.build import BuildResult
+from vane_runner.domain.health import Health
+from vane_runner.domain.run_id import format_run_id
+
+
+class FakeClock:
+    """A clock that only moves when told to."""
+
+    def __init__(self, start: datetime | None = None) -> None:
+        """Start at ``start`` (default 2026-12-10 10:00 UTC)."""
+        self._start = start or datetime(2026, 12, 10, 10, 0, 0, tzinfo=UTC)
+        self._elapsed = 0.0
+
+    def advance(self, seconds: float) -> None:
+        """Move time forward."""
+        self._elapsed += seconds
+
+    def now(self) -> datetime:
+        """Return the fake wall-clock time."""
+        return self._start + timedelta(seconds=self._elapsed)
+
+    def monotonic(self) -> float:
+        """Return seconds since the clock was created."""
+        return self._elapsed
+
+
+class SequenceRunIds:
+    """Run ids ``<time>-000001``, ``-000002``, ... one second apart."""
+
+    def __init__(self, start: datetime | None = None) -> None:
+        """Start counting from ``start`` (default 2026-12-10 10:00 UTC)."""
+        self._start = start or datetime(2026, 12, 10, 10, 0, 0, tzinfo=UTC)
+        self._count = 0
+
+    def next_id(self) -> str:
+        """Return the next id."""
+        self._count += 1
+        moment = self._start + timedelta(seconds=self._count)
+        return format_run_id(moment, f"{self._count:06x}")
+
+
+class ScriptedTransformer:
+    """Returns or raises the scripted outcomes in order, repeating the last."""
+
+    def __init__(self, *outcomes: BuildResult | Exception) -> None:
+        """Script the outcomes; with none, every build succeeds with no rows."""
+        self._outcomes = list(outcomes) or [BuildResult(success=True)]
+        self.builds = 0
+        self.on_build: Callable[[], None] = lambda: None
+
+    def build(self) -> BuildResult:
+        """Return the next scripted result."""
+        index = min(self.builds, len(self._outcomes) - 1)
+        self.builds += 1
+        self.on_build()
+        outcome = self._outcomes[index]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+class RecordingPublisher:
+    """Records publishes and prunes; can be made to fail."""
+
+    def __init__(self, directory: Path | None = None) -> None:
+        """Report published files as living in ``directory``."""
+        self._directory = directory or Path("snapshots")
+        self.published: list[str] = []
+        self.pruned: list[int] = []
+        self.publish_error: Exception | None = None
+        self.prune_error: Exception | None = None
+
+    def publish(self, run_id: str) -> Path:
+        """Record the publish, or raise the configured error."""
+        if self.publish_error:
+            raise self.publish_error
+        self.published.append(run_id)
+        return self._directory / f"gold-{run_id}.duckdb"
+
+    def prune(self, keep: int) -> None:
+        """Record the prune, or raise the configured error."""
+        if self.prune_error:
+            raise self.prune_error
+        self.pruned.append(keep)
+
+
+class MemoryHealthStore:
+    """Keeps the health record in memory."""
+
+    def __init__(self, health: Health | None = None) -> None:
+        """Start with ``health`` stored."""
+        self.health = health
+        self.writes: list[Health] = []
+        self.write_error: Exception | None = None
+
+    def read(self) -> Health | None:
+        """Return the stored record."""
+        return self.health
+
+    def write(self, health: Health) -> None:
+        """Store the record, or raise the configured error."""
+        if self.write_error:
+            raise self.write_error
+        self.health = health
+        self.writes.append(health)
+
+
+class FixedDlq:
+    """Dead-letter counts that are fixed, or an error."""
+
+    def __init__(
+        self, counts: Mapping[str, int] | None = None, error: Exception | None = None
+    ) -> None:
+        """Return ``counts`` or raise ``error``."""
+        self._counts = dict(counts or {})
+        self._error = error
+
+    def counts(self) -> Mapping[str, int]:
+        """Return the counts, or raise."""
+        if self._error:
+            raise self._error
+        return self._counts
+
+
+class FakeShutdown:
+    """A stop request that advances a fake clock while waiting."""
+
+    def __init__(self, clock: FakeClock, *, stop_after_waits: int | None = None) -> None:
+        """Optionally request a stop on the ``stop_after_waits``-th wait."""
+        self._clock = clock
+        self._stop_after_waits = stop_after_waits
+        self._requested = False
+        self.waits: list[float] = []
+
+    @property
+    def requested(self) -> bool:
+        """Whether a stop has been requested."""
+        return self._requested
+
+    def request(self) -> None:
+        """Ask to stop."""
+        self._requested = True
+
+    def wait(self, timeout: float) -> bool:
+        """Record the wait, advance the clock by it and report whether to stop."""
+        self.waits.append(timeout)
+        self._clock.advance(timeout)
+        if self._stop_after_waits is not None and len(self.waits) >= self._stop_after_waits:
+            self._requested = True
+        return self._requested
