@@ -7,6 +7,9 @@ committed as a binary; the files are built when a test asks for them.
 """
 
 import json
+import os
+import signal
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -230,6 +233,20 @@ def _create(connection: duckdb.DuckDBPyConnection, model: _Model) -> None:
     connection.execute(f"CREATE TABLE main.{model.name} ({definition})")
     marks = ", ".join("?" for _ in model.columns)
     connection.executemany(f"INSERT INTO main.{model.name} VALUES ({marks})", list(model.rows))  # noqa: S608 - fixed names
+
+
+def stuck_worker(connection: object, job: object) -> None:  # noqa: ARG001 - a worker's signature
+    """A query worker that never answers, for testing the wall-clock kill."""
+    time.sleep(3600)
+
+
+def crashing_worker(connection: object, job: object) -> None:  # noqa: ARG001 - a worker's signature
+    """A query worker killed by a signal, as the kernel kills one out of memory."""
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+def silent_worker(connection: object, job: object) -> None:
+    """A query worker that exits without sending a reply."""
 
 
 def read_sql_corpus(path: Path) -> list[str]:
