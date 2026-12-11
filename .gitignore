@@ -32,8 +32,6 @@ warehouse/logs/
 .idea/
 .DS_Store
 
-# Published snapshots and working databases
-var/
-# Local run output (dbt work database, lint scratch)
+# Published snapshots, working databases and local run output
 var/
 warehouse/.user.yml
