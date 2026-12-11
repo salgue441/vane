@@ -312,6 +312,14 @@ def test_unknown_entry_status_code_is_an_error() -> None:
         )
 
 
+def test_fastest_lap_rank_zero_means_no_rank() -> None:
+    row = mapping.map_session_entry(
+        entry_source(fastest_lap_rank="0"), sessions=SESSIONS, parties=parties(), is_final=True
+    )
+
+    assert row.fastest_lap_rank is None
+
+
 def test_session_entry_keeps_missing_values_null() -> None:
     row = mapping.map_session_entry(
         entry_source(

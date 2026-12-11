@@ -217,6 +217,11 @@ def _entry_status(code: str) -> EntryStatus | None:
         raise ValueError(f"unknown entry status code {code}") from None
 
 
+def _fastest_lap_rank(text: str) -> int | None:
+    """Parse a rank; the source writes zero for an entry with no ranked lap."""
+    return parse.parse_optional_int(text) or None
+
+
 def map_session_entry(
     source: SourceSessionEntry,
     *,
@@ -240,7 +245,7 @@ def map_session_entry(
         points=parse.parse_optional_decimal(source.points),
         time_ms=parse.parse_duration_ms(source.time),
         laps_completed=parse.parse_optional_int(source.laps_completed),
-        fastest_lap_rank=parse.parse_optional_int(source.fastest_lap_rank),
+        fastest_lap_rank=_fastest_lap_rank(source.fastest_lap_rank),
         is_final=is_final,
     )
 
