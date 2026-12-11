@@ -1,0 +1,152 @@
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+from vane_runner import main as cli
+from vane_runner.domain.build import BuildResult
+from vane_runner.domain.cycle import CyclePorts
+from vane_runner.domain.settings import RunnerSettings
+from vane_runner.testing import (
+    FakeClock,
+    FixedDlq,
+    MemoryHealthStore,
+    RecordingPublisher,
+    ScriptedTransformer,
+    SequenceRunIds,
+)
+
+
+def test_environment_defaults() -> None:
+    environment = cli.environment_from({})
+
+    assert environment.snapshot_dir == Path("var/snapshots")
+    assert environment.config_dir == Path("config")
+    assert environment.dbt_project_dir == Path("warehouse")
+    assert environment.dbt_profiles_dir == Path("warehouse")
+    assert environment.s3 is None
+
+
+def test_environment_reads_the_documented_variables() -> None:
+    environment = cli.environment_from(
+        {
+            "VANE_SNAPSHOT_DIR": "/s",
+            "VANE_CONFIG_DIR": "/c",
+            "VANE_DBT_PROJECT_DIR": "/p",
+            "VANE_DBT_PROFILES_DIR": "/pr",
+            "VANE_S3_ENDPOINT": "http://s3:9000",
+            "VANE_S3_ACCESS_KEY": "key",
+            "VANE_S3_SECRET_KEY": "secret",
+            "VANE_S3_BUCKET": "lake",
+        }
+    )
+
+    assert environment.snapshot_dir == Path("/s")
+    assert environment.config_dir == Path("/c")
+    assert environment.dbt_project_dir == Path("/p")
+    assert environment.dbt_profiles_dir == Path("/pr")
+    assert environment.s3 == cli.S3Config("http://s3:9000", "key", "secret", "lake")
+
+
+def test_profiles_default_to_the_project_directory() -> None:
+    environment = cli.environment_from({"VANE_DBT_PROJECT_DIR": "/p"})
+
+    assert environment.dbt_profiles_dir == Path("/p")
+
+
+def test_the_bucket_defaults_to_bronze() -> None:
+    environment = cli.environment_from({"VANE_S3_ENDPOINT": "http://s3:9000"})
+
+    assert environment.s3 == cli.S3Config("http://s3:9000", None, None, "bronze")
+
+
+@pytest.mark.parametrize("command", ["once", "run"])
+def test_every_documented_subcommand_parses(command: str) -> None:
+    assert cli.build_parser().parse_args([command]).command == command
+
+
+def test_a_command_is_required() -> None:
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args([])
+
+
+def write_config(directory: Path, text: str = "keep_snapshots: 3\n") -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "pipeline-runner.yaml").write_text(text)
+
+
+class Factory:
+    def __init__(self, transformer: ScriptedTransformer) -> None:
+        self.transformer = transformer
+        self.publisher = RecordingPublisher()
+        self.health = MemoryHealthStore()
+        self.settings: list[RunnerSettings] = []
+
+    def __call__(self, _environment: cli.Environment, settings: RunnerSettings) -> CyclePorts:
+        self.settings.append(settings)
+        return CyclePorts(
+            self.transformer,
+            self.publisher,
+            self.health,
+            FixedDlq(),
+            FakeClock(),
+            SequenceRunIds(),
+        )
+
+
+def env_for(tmp_path: Path) -> Mapping[str, str]:
+    return {"VANE_CONFIG_DIR": str(tmp_path / "config"), "VANE_SNAPSHOT_DIR": str(tmp_path / "s")}
+
+
+def test_once_publishes_and_exits_zero_on_success(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(tmp_path / "config")
+    factory = Factory(ScriptedTransformer(BuildResult(success=True, row_counts={"a": 1, "b": 2})))
+
+    status = cli.main(["once"], env_for(tmp_path), ports_factory=factory)
+
+    assert status == 0
+    assert factory.publisher.pruned == [3]
+    assert "success" in capsys.readouterr().out
+
+
+def test_once_exits_nonzero_when_the_cycle_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(tmp_path / "config")
+    factory = Factory(ScriptedTransformer(BuildResult(success=False, error="test t failed")))
+
+    status = cli.main(["once"], env_for(tmp_path), ports_factory=factory)
+
+    assert status == 1
+    assert factory.publisher.published == []
+    assert "test t failed" in capsys.readouterr().err
+
+
+def test_a_missing_config_file_is_a_clean_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    factory = Factory(ScriptedTransformer())
+
+    status = cli.main(["once"], env_for(tmp_path), ports_factory=factory)
+
+    assert status == 1
+    assert "vane-runner:" in capsys.readouterr().err
+    assert factory.settings == []
+
+
+def test_an_invalid_config_file_is_a_clean_failure(tmp_path: Path) -> None:
+    write_config(tmp_path / "config", "keep_snapshots: 0\n")
+
+    assert cli.main(["once"], env_for(tmp_path), ports_factory=Factory(ScriptedTransformer())) == 1
+
+
+def test_the_adapters_receive_the_start_up_settings(tmp_path: Path) -> None:
+    write_config(tmp_path / "config", json.dumps({"gold_schema": "analytics"}))
+    factory = Factory(ScriptedTransformer())
+
+    cli.main(["once"], env_for(tmp_path), ports_factory=factory)
+
+    assert factory.settings[0].gold_schema == "analytics"
