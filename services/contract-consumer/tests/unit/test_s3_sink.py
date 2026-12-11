@@ -1,16 +1,16 @@
 import io
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pyarrow.parquet as pq
 import pytest
-from vane_contracts.catalog import default_registry
 
 from vane_consumer.adapters.parquet import ParquetEncoder
 from vane_consumer.adapters.s3_sink import S3ParquetSink, bronze_key
 from vane_consumer.domain.bronze import BronzeBatch, BronzeRow
 from vane_consumer.domain.envelope import Op
 from vane_consumer.testing import circuit_row
+from vane_contracts.catalog import default_registry
 
 WHEN = datetime(2026, 12, 10, 23, 59, 59, tzinfo=UTC)
 
@@ -51,8 +51,6 @@ def test_the_date_is_the_utc_date_of_the_batch() -> None:
 
 
 def test_a_non_utc_creation_time_is_converted_before_dating() -> None:
-    from datetime import timedelta, timezone
-
     plus_two = datetime(2026, 12, 11, 1, 0, tzinfo=timezone(timedelta(hours=2)))
     assert "dt=2026-12-10/" in bronze_key(circuits_batch([1], created=plus_two))
 
