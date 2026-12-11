@@ -408,8 +408,12 @@ The API listens on `127.0.0.1` and has no user accounts. It accepts only local
 when one is set (Compose requires it), so a web page cannot drive it. Do not
 expose it to a network.
 
-Settings, the model choice and the glossary (`config/glossary.yaml`) are
-reloaded without a restart. `uv run vane-agent train` reports precision and
+Every answer from the API reports the tokens it used and, for a model with a
+price under `models.prices`, what they cost; without a price the cost is `null`,
+not zero.
+
+Settings, the model choice (chat, embedder and the two question classifiers) and
+the glossary (`config/glossary.yaml`) are reloaded without a restart. `uv run vane-agent train` reports precision and
 recall of the two question classifiers.
 
 ## Benchmark
@@ -505,10 +509,28 @@ make eval-selftest                              # no model: tests the harness
 ```
 
 `make eval` builds the snapshot, checks every reference query against it and
-writes a JSON result and a Markdown table per model to `var/evals/results/`.
+writes a JSON result and a Markdown table per model to `var/evals/results/`,
+with the tokens used and their cost where the settings give the model a price.
+A local model has none, so its cost is reported as unknown; the results above
+predate this and include no cost figures.
 CI runs `make eval-selftest`, which answers with the reference queries on a
 snapshot of the committed fixture weekend. It shows that the harness works and
 says nothing about any model.
+
+## Known limitations
+
+- **No replication-slot lag alerting.** If Debezium stops reading, Postgres
+  keeps WAL for its slot up to 2 GB and then invalidates it. Nothing warns
+  before or when that happens.
+- **Logs are plain text,** not structured JSON.
+- **No model-written summary.** An answer is a template around the rows and the
+  SQL; the language model only writes and repairs queries.
+- **Telemetry marts are not incremental.** `mart_stints` and
+  `mart_telemetry_laps` are rebuilt in full on every cycle, like every other
+  model.
+- **Small local models get SQL wrong often.** The default model returns the
+  right rows for 38 of the 54 benchmark questions that have a reference query,
+  and `gemma3:4b` for 20. See [where it still fails](#where-it-still-fails).
 
 ## Repository layout
 
@@ -546,8 +568,9 @@ Each package and service uses the same layers: `domain` (pure logic),
 - **Coverage gate.** Builds fail below 95% coverage, with branch coverage on.
 - **Strict typing.** `mypy --strict` and a broad `ruff` rule set run in
   pre-commit and CI.
-- **Layered architecture.** `domain` and `ports` never import `adapters`;
-  adapters implement ports; only the composition root knows concrete classes.
+- **Layered architecture.** `domain` imports neither `ports`, `app` nor
+  `adapters`; `ports` and `app` never import `adapters`; adapters implement
+  ports; only the composition root wires concrete classes.
   import-linter enforces this in CI.
 - **Conventional Commits.** Small, single-purpose commits, checked by a
   commit-msg hook. Releases are cut from `v*` tags.
