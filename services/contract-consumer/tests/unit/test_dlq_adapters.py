@@ -86,9 +86,9 @@ def test_a_missing_contract_version_is_null() -> None:
 def test_kafka_sink_produces_one_json_message_per_record() -> None:
     producer = FakeProducer()
     KafkaDeadLetterSink(producer, "vane.dlq").send(batch(4, 5))
-    assert [(t, k) for t, k, _ in producer.sent] == [
-        ("vane.dlq", b"vane.f1.circuits:2:4"),
-        ("vane.dlq", b"vane.f1.circuits:2:5"),
+    assert [(t, json.loads(k)) for t, k, _ in producer.sent] == [
+        ("vane.dlq", {"topic": "vane.f1.circuits", "partition": 2, "offset": 4}),
+        ("vane.dlq", {"topic": "vane.f1.circuits", "partition": 2, "offset": 5}),
     ]
     assert json.loads(producer.sent[0][2])["offset"] == 4
 
