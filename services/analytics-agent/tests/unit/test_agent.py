@@ -170,6 +170,14 @@ def test_a_column_that_does_not_exist_is_repaired_with_the_error_and_the_schema(
     assert "CREATE TABLE dim_drivers" in repair
 
 
+def test_a_column_of_another_table_is_pointed_out_to_the_model(rig: Rig) -> None:
+    rig.script(reply("SELECT min(lap_time_ms) FROM mart_race_results"), reply(WINS))
+
+    rig.service.ask("How many race wins does each driver have?")
+
+    assert "is a column of: mart_lap_pace." in rig.prompt(1)
+
+
 def test_a_query_the_guard_rejects_is_repaired_and_never_run(rig: Rig) -> None:
     rig.script(reply("DROP TABLE dim_drivers"), reply(WINS))
 
