@@ -1,12 +1,16 @@
 import io
 from collections.abc import Iterator, Mapping
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from mypy_boto3_s3 import S3Client
+
 from vane_runner.adapters.s3_dlq import Boto3ObjectReader, S3DlqCounter
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 
 def parquet(reasons: list[str | None], *, column: str = "reason") -> bytes:
