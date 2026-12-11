@@ -89,7 +89,8 @@ class KafkaDeadLetterSink:
                 errors.append(error)
 
         for record in batch.records:
-            key = f"{record.topic}:{record.partition}:{record.offset}".encode()
+            origin = {"topic": record.topic, "partition": record.partition, "offset": record.offset}
+            key = json.dumps(origin).encode()
             value = json.dumps(dlq_payload(record)).encode()
             self._producer.produce(self._topic, key=key, value=value, on_delivery=on_delivery)
         remaining = self._producer.flush(_FLUSH_TIMEOUT_SECONDS)
