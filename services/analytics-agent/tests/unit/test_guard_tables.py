@@ -2,16 +2,16 @@ from collections.abc import Callable, Iterable
 
 import pytest
 from sqlglot import exp
+
+from vane_agent.domain.catalog import Catalog
+from vane_agent.domain.guard_parse import parse_single
+from vane_agent.domain.guard_structure import RuleContext
 from vane_agent.domain.guard_tables import (
     qualifies_tables_only_as_main,
     reads_only_catalog_tables,
     uses_only_allowed_table_functions,
     uses_plain_sources,
 )
-
-from vane_agent.domain.catalog import Catalog
-from vane_agent.domain.guard_parse import parse_single
-from vane_agent.domain.guard_structure import RuleContext
 from vane_agent.domain.results import GuardViolation
 
 Rule = Callable[[exp.Expr, RuleContext], Iterable[GuardViolation]]
