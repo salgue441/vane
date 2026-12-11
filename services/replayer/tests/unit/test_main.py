@@ -2,12 +2,15 @@ import hashlib
 import io
 import zipfile
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from vane_replayer import main as cli
 from vane_replayer.domain.chaos import Fault
+from vane_replayer.ports.openf1 import OpenF1Error
+from vane_replayer.testing import WEEKEND_FIXTURE, SyntheticOpenF1
 
 
 def test_environment_defaults() -> None:
@@ -45,7 +48,7 @@ def test_environment_reads_the_documented_variables() -> None:
     assert environment.pg_dsn == "postgresql://x"
 
 
-@pytest.mark.parametrize("command", ["fetch", "backfill", "live", "run"])
+@pytest.mark.parametrize("command", ["fetch", "fetch-telemetry", "backfill", "live", "run"])
 def test_every_documented_subcommand_parses(command: str) -> None:
     assert cli.build_parser().parse_args([command]).command == command
 
@@ -167,3 +170,48 @@ def test_injected_faults_are_summarised_by_name() -> None:
 
 def test_a_clean_replay_has_no_fault_summary() -> None:
     assert cli.fault_summary({}) is None
+
+
+def test_fetch_telemetry_downloads_the_configured_rounds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "replayer.yaml").write_text("live_season: 2024\ntelemetry:\n  rounds: [5]\n")
+    agents: list[str] = []
+
+    def factory(user_agent: str) -> SyntheticOpenF1:
+        agents.append(user_agent)
+        return SyntheticOpenF1()
+
+    status = cli.main(
+        ["fetch-telemetry", "--dump-dir", str(WEEKEND_FIXTURE)],
+        {"VANE_DATA_DIR": str(tmp_path / "data"), "VANE_CONFIG_DIR": str(tmp_path)},
+        openf1_factory=factory,
+    )
+
+    assert status == 0
+    assert agents == [cli.user_agent()]
+    assert "fetched rounds: 5" in capsys.readouterr().out
+    assert list((tmp_path / "data" / "openf1").glob("*/meta.json"))
+
+
+def test_a_refused_download_is_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "replayer.yaml").write_text("telemetry:\n  rounds: [5]\n")
+
+    class Refusing:
+        def get(
+            self,
+            endpoint: str,
+            params: Mapping[str, object],
+            window: tuple[datetime, datetime] | None = None,
+        ) -> list[Mapping[str, object]]:
+            del endpoint, params, window
+            raise OpenF1Error("OpenF1 refused the request")
+
+    status = cli.main(
+        ["fetch-telemetry", "--dump-dir", str(WEEKEND_FIXTURE)],
+        {"VANE_DATA_DIR": str(tmp_path / "data"), "VANE_CONFIG_DIR": str(tmp_path)},
+        openf1_factory=lambda _: Refusing(),
+    )
+
+    assert status == 1
+    assert "refused" in capsys.readouterr().err

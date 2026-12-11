@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs agent ask
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs agent ask telemetry
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 # Stopping and inspecting cover every profile, so nothing is left running.
@@ -117,6 +117,9 @@ dbt-docs: ## Generate the dbt documentation and manifest
 
 data: ## Download the Jolpica CSV dump into VANE_DATA_DIR (default data/)
 	uv run vane-replayer fetch
+
+telemetry: ## Download OpenF1 data for the races in config/replayer.yaml (needs `make data`)
+	uv run vane-replayer fetch-telemetry
 
 clean: ## Remove caches and build output
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .hypothesis .coverage coverage.xml htmlcov dist

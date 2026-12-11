@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -193,3 +194,33 @@ class StepClock:
         """Return the current reading, then advance."""
         self._now += 1.0
         return self._now
+
+
+class SyntheticOpenF1:
+    """OpenF1 served from the synthetic fixture."""
+
+    def __init__(self, fail_after: int | None = None, without: Sequence[str] = ()) -> None:
+        """Raise on the request after ``fail_after``; know nothing about ``without``."""
+        self.calls: list[tuple[str, Mapping[str, object], tuple[datetime, datetime] | None]] = []
+        self._fail_after = fail_after
+        self._without = set(without)
+
+    def everything(self, endpoint: str) -> list[dict[str, object]]:
+        """Return every record of an endpoint."""
+        return [] if endpoint in self._without else synthetic_records(endpoint)
+
+    def get(
+        self,
+        endpoint: str,
+        params: Mapping[str, object],
+        window: tuple[datetime, datetime] | None = None,
+    ) -> list[Mapping[str, object]]:
+        """Return the records of ``endpoint`` inside ``window``."""
+        if self._fail_after is not None and len(self.calls) >= self._fail_after:
+            raise ConnectionError("the connection dropped")
+        self.calls.append((endpoint, params, window))
+        records = self.everything(endpoint)
+        if window is None:
+            return list(records)
+        since, until = window
+        return [r for r in records if since <= datetime.fromisoformat(str(r["date"])) < until]

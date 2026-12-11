@@ -23,17 +23,26 @@ from vane_config.domain.errors import InvalidSettingsError
 from vane_config.domain.store import SettingsStore
 from vane_replayer.adapters.csv_dump import CsvDumpReader
 from vane_replayer.adapters.http_client import UrllibHttpClient
+from vane_replayer.adapters.openf1_cache import FileRecordingCache
+from vane_replayer.adapters.openf1_http import OpenF1Client
 from vane_replayer.adapters.postgres_progress import PostgresProgressStore
 from vane_replayer.adapters.postgres_store import PostgresStore
 from vane_replayer.adapters.system_time import SystemClock, SystemSleeper
 from vane_replayer.app.backfill import Backfill
+from vane_replayer.app.catalog import Catalog
 from vane_replayer.app.fetch import ChecksumMismatchError, fetch_dump, latest_dump_dir
+from vane_replayer.app.fetch_telemetry import fetch_telemetry
 from vane_replayer.app.live import LiveReplay
 from vane_replayer.domain.chaos import Fault
 from vane_replayer.domain.settings import ReplayerSettings
 from vane_replayer.ports.http import HttpClient
+from vane_replayer.ports.openf1 import OpenF1Api, OpenF1Error
 
 type HttpFactory = Callable[[str], HttpClient]
+type OpenF1Factory = Callable[[str], OpenF1Api]
+
+OPENF1_CACHE = "openf1"
+"""Directory of the telemetry recordings inside ``VANE_DATA_DIR``."""
 
 _EXPECTED_ERRORS = (
     OSError,
@@ -41,6 +50,7 @@ _EXPECTED_ERRORS = (
     LookupError,
     ChecksumMismatchError,
     InvalidSettingsError,
+    OpenF1Error,
     psycopg.Error,
 )
 
@@ -93,6 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch", help="download the Jolpica CSV dump into VANE_DATA_DIR")
     helps = {
+        "fetch-telemetry": "download the configured races from OpenF1 into VANE_DATA_DIR",
         "backfill": "load reference data and every season before live_season",
         "live": "replay live_season on the simulated clock",
         "run": "backfill, then replay live",
@@ -176,11 +187,33 @@ def _fetch(environment: Environment, http_factory: HttpFactory) -> None:
     print(fetch_dump(http_factory(user_agent()), environment.data_dir))
 
 
+def openf1_client(user_agent: str) -> OpenF1Client:
+    """Build the client that talks to OpenF1."""
+    return OpenF1Client(user_agent, sleeper=SystemSleeper(), clock=SystemClock())
+
+
+def _fetch_telemetry(
+    args: argparse.Namespace, environment: Environment, factory: OpenF1Factory
+) -> None:
+    source = YamlFileSource(environment.config_dir / "replayer.yaml")
+    settings = SettingsStore(ReplayerSettings, source).current()
+    season = settings.telemetry.season or settings.live_season
+    report = fetch_telemetry(
+        factory(user_agent()),
+        FileRecordingCache(environment.data_dir / OPENF1_CACHE),
+        Catalog(CsvDumpReader(dump_dir_for(args, environment))),
+        season=season,
+        rounds=settings.telemetry.rounds,
+    )
+    print("\n".join(report.lines()))
+
+
 def main(
     argv: Sequence[str] | None = None,
     env: Mapping[str, str] | None = None,
     *,
     http_factory: HttpFactory = UrllibHttpClient,
+    openf1_factory: OpenF1Factory = openf1_client,
 ) -> int:
     """Run the replayer's command line.
 
@@ -188,6 +221,7 @@ def main(
         argv: Arguments after the program name; defaults to ``sys.argv``.
         env: Environment variables; defaults to ``os.environ``.
         http_factory: Builds the HTTP client from a user agent.
+        openf1_factory: Builds the OpenF1 client from a user agent.
 
     Returns:
         The process exit status.
@@ -199,6 +233,8 @@ def main(
     try:
         if args.command == "fetch":
             _fetch(environment, http_factory)
+        elif args.command == "fetch-telemetry":
+            _fetch_telemetry(args, environment, openf1_factory)
         else:
             with _runtime(args, environment) as runtime:
                 if args.command in {"backfill", "run"}:
