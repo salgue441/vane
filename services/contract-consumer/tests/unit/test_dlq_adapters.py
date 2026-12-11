@@ -114,7 +114,7 @@ def test_the_dlq_key_names_topic_partition_and_offsets() -> None:
 def test_s3_sink_stores_the_records_as_parquet_with_the_dlq_schema() -> None:
     s3 = FakeS3()
     S3DeadLetterSink(s3, "bronze").send(batch(4, 9))
-    ((bucket, key), body), = s3.objects.items()
+    (((bucket, key), body),) = s3.objects.items()
     assert (bucket, key) == ("bronze", "dlq/dt=2026-12-10/vane.f1.circuits-p2-4-9.parquet")
     table = pq.read_table(io.BytesIO(body))
     assert table.schema.names == [
