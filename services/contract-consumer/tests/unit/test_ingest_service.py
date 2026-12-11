@@ -9,7 +9,7 @@ from vane_config.testing import StubSource
 from vane_consumer.app.ingest import IngestDeps, IngestService
 from vane_consumer.domain.envelope import Op
 from vane_consumer.domain.errors import IngestAbortedError
-from vane_consumer.domain.messages import TopicPartition
+from vane_consumer.domain.messages import RawMessage, TopicPartition
 from vane_consumer.domain.normaliser import Normaliser
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.testing import (
@@ -18,6 +18,7 @@ from vane_consumer.testing import (
     FakeClock,
     FakeDeadLetterSink,
     FakeSource,
+    car_sample,
     circuit_row,
     envelope,
     message,
@@ -340,3 +341,25 @@ def test_a_failed_bronze_write_still_commits_the_quarantined_messages_before_it(
     rig.bronze.failures = 1
     rig.service.run_once()
     assert rig.source.commits == [{P0: 1}]
+
+
+def sample(offset: int, **overrides: Any) -> RawMessage:
+    return RawMessage(
+        "vane.telemetry.car", 0, offset, None, json.dumps(car_sample(**overrides)).encode()
+    )
+
+
+def test_a_telemetry_sample_is_validated_and_landed_like_any_event() -> None:
+    rig = build([sample(5)])
+    rig.service.run_once()
+    assert list(rig.bronze.objects) == ["telemetry_car/dt=2026-12-10/5-5-p0.parquet"]
+    row = next(iter(rig.bronze.objects.values())).rows[0]
+    assert (row.op, row.lsn, row.values["speed_kph"]) == (Op.CREATE, 5, 287)
+
+
+def test_a_telemetry_sample_outside_physical_limits_is_quarantined() -> None:
+    rig = build([sample(0, speed_kph=901), sample(1)], max_rows=2)
+    rig.service.run_once()
+    [record] = [r for batch in rig.dlq.delivered for r in batch.records]
+    assert (record.stream, record.reason) == ("telemetry_car", "invalid_value")
+    assert list(rig.bronze.objects) == ["telemetry_car/dt=2026-12-10/1-1-p0.parquet"]

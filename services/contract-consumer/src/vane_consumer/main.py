@@ -141,7 +141,9 @@ def build_service(
     producer = Producer({"bootstrap.servers": env.kafka_bootstrap, "enable.idempotence": True})
     deps = IngestDeps(
         source=KafkaEventSource(
-            consumer, topic_regex(settings.topic_prefix), settings.poll_max_messages
+            consumer,
+            topic_regex(settings.topic_prefix, settings.telemetry_topic_prefix),
+            settings.poll_max_messages,
         ),
         bronze=S3ParquetSink(s3, env.s3_bucket, ParquetEncoder.from_registry(registry)),
         dead_letters=CompositeDeadLetterSink(

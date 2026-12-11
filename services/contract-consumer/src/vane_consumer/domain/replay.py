@@ -5,8 +5,10 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from vane_consumer.domain.bronze import BronzeRow
+from vane_consumer.domain.decoding import MessageDecoder, TopicDecoder
 from vane_consumer.domain.dlq import DlqRecord
-from vane_consumer.domain.envelope import DEFAULT_TOPIC_PREFIX, CdcEvent, Tombstone, decode_debezium
+from vane_consumer.domain.envelope import CdcEvent, Tombstone
+from vane_consumer.domain.messages import RawMessage
 from vane_consumer.domain.normaliser import Normaliser
 from vane_consumer.domain.rules import DomainReason, LapNumberRule
 from vane_contracts.domain.registry import ContractRegistry
@@ -73,13 +75,13 @@ class Revalidator:
         registry: ContractRegistry,
         normaliser: Normaliser,
         dropped: DroppedColumns,
-        topic_prefix: str = DEFAULT_TOPIC_PREFIX,
+        decoder: MessageDecoder | None = None,
     ) -> None:
         """Judge against ``registry``, ignoring the ``dropped`` columns."""
         self._registry = registry
         self._normaliser = normaliser
         self._dropped = dropped
-        self._topic_prefix = topic_prefix
+        self._decoder = decoder or TopicDecoder()
         self.lap_numbers = LapNumberRule()
 
     def judge(self, letter: DlqRecord) -> Recovered | StillRejected:
@@ -92,9 +94,10 @@ class Revalidator:
         """
         if letter.reason in set(DomainReason):
             return StillRejected(letter.reason)
-        decoded = decode_debezium(
-            letter.topic, letter.payload.encode(), topic_prefix=self._topic_prefix
+        raw = RawMessage(
+            letter.topic, letter.partition, letter.offset, None, letter.payload.encode()
         )
+        decoded = self._decoder.decode(raw)
         if not isinstance(decoded, CdcEvent):
             reason = letter.reason if isinstance(decoded, Tombstone) else decoded.reason
             return StillRejected(str(reason))

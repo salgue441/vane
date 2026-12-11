@@ -12,6 +12,7 @@ from vane_consumer.testing import (
     FakeDlqArchive,
     FakeLapHistory,
     FakeReplayLanding,
+    car_sample,
     circuit_row,
     envelope,
 )
@@ -181,3 +182,21 @@ def test_the_report_reads_as_a_summary() -> None:
         "already landed: none",
         "still rejected: null_reference=1 unknown_value=2",
     ]
+
+
+def test_a_quarantined_telemetry_sample_is_replayed_through_its_own_decoder() -> None:
+    payload = json.dumps({**car_sample(), "chaos_drift": None})
+    drift = DlqRecord(
+        "telemetry_car", 1, "unknown_field", "", payload, "vane.telemetry.car", 0, 17, AT
+    )
+    landing = FakeReplayLanding()
+
+    report = replay(
+        FakeDlqArchive({"dlq/dt=2026-12-10/t.parquet": [drift]}),
+        landing,
+        "telemetry_car.chaos_drift",
+    )
+
+    assert report.landed == {"telemetry_car": 1}
+    [batch] = landing.objects.values()
+    assert (batch.rows[0].lsn, batch.rows[0].values["speed_kph"]) == (17, 287)

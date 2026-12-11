@@ -210,3 +210,20 @@ def message(
 ) -> RawMessage:
     """Build a raw message with a null key."""
     return RawMessage(topic, partition, offset, None, value)
+
+
+def car_sample(**overrides: object) -> dict[str, Any]:
+    """Build a contract-valid car telemetry message."""
+    sample: dict[str, Any] = {
+        "session_id": "00000000-0000-0000-0000-00000000005e",
+        "driver_id": "00000000-0000-0000-0000-0000000000d1",
+        "recorded_at": "2024-03-09T17:14:05.123000+00:00",
+        "lap_number": 7,
+        "speed_kph": 287,
+        "rpm": 11_250,
+        "gear": 7,
+        "throttle_pct": 100,
+        "brake_pct": 0,
+        "drs": 12,
+    }
+    return sample | overrides

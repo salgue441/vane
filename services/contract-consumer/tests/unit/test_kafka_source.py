@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -81,6 +82,13 @@ def test_the_source_subscribes_by_pattern() -> None:
 
 def test_the_topic_regex_escapes_the_prefix() -> None:
     assert topic_regex("vane.f1.") == "^vane\\.f1\\..*"
+
+
+def test_the_topic_regex_can_match_several_prefixes() -> None:
+    pattern = re.compile(topic_regex("vane.f1.", "vane.telemetry."))
+    assert pattern.match("vane.f1.laps")
+    assert pattern.match("vane.telemetry.car")
+    assert not pattern.match("vane.dlq")
 
 
 def test_poll_converts_records_to_raw_messages() -> None:

@@ -1,5 +1,7 @@
 """The ingest use case: poll, decode, validate, buffer, deliver, commit.
 
+Change events and telemetry samples differ only in how they are decoded.
+
 At-least-once delivery rests on one rule: an offset is committed only once
 every message up to it is durably handled, meaning written to Bronze, delivered
 to the dead letter sink, or deliberately skipped as a tombstone. The
@@ -23,8 +25,9 @@ from typing import Any
 from vane_config.domain.store import SettingsStore
 from vane_consumer.domain.batch import Batcher
 from vane_consumer.domain.bronze import BronzeBatch, BronzeRow
+from vane_consumer.domain.decoding import MessageDecoder, TopicDecoder
 from vane_consumer.domain.dlq import DeadLetterBatch, DlqRecord
-from vane_consumer.domain.envelope import CdcEvent, Tombstone, Undecodable, decode_debezium
+from vane_consumer.domain.envelope import CdcEvent, Tombstone, Undecodable
 from vane_consumer.domain.errors import IngestAbortedError
 from vane_consumer.domain.messages import RawMessage
 from vane_consumer.domain.normaliser import Normaliser
@@ -109,12 +112,13 @@ class IngestService:
     def _ingest(self, settings: ConsumerSettings) -> None:
         messages = self._deps.source.poll(settings.poll_timeout_seconds)
         now = self._deps.clock.now()
+        decoder = TopicDecoder(settings.topic_prefix, settings.telemetry_topic_prefix)
         for raw in messages:
-            self._handle(raw, now, settings.topic_prefix)
+            self._handle(raw, now, decoder)
 
-    def _handle(self, raw: RawMessage, now: datetime, prefix: str) -> None:
+    def _handle(self, raw: RawMessage, now: datetime, decoder: MessageDecoder) -> None:
         self._tracker.track(raw.position, raw.offset)
-        decoded = decode_debezium(raw.topic, raw.value, raw.key, topic_prefix=prefix)
+        decoded = decoder.decode(raw)
         if isinstance(decoded, Tombstone):
             self._tracker.resolve(raw.position, raw.offset)
         elif isinstance(decoded, Undecodable):

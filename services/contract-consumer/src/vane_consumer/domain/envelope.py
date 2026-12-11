@@ -102,10 +102,18 @@ def decode_debezium(
     if value is None:
         return Tombstone()
     stream = stream_of(topic, topic_prefix)
+    parsed = parse_object(stream, value)
+    if isinstance(parsed, Undecodable):
+        return parsed
+    return _to_event(stream, parsed, _parse_key(key))
+
+
+def parse_object(stream: str, value: bytes) -> dict[str, Any] | Undecodable:
+    """Parse a message value that must be a JSON object, without ever raising."""
     parsed = _parse_object(value)
     if isinstance(parsed, DecodeReason):
         return Undecodable(stream, parsed, _DETAIL[parsed])
-    return _to_event(stream, parsed, _parse_key(key))
+    return parsed
 
 
 _DETAIL = {

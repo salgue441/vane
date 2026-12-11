@@ -1,4 +1,4 @@
-"""Event source reading CDC topics with confluent-kafka and manual commits."""
+"""Event source reading CDC and telemetry topics with confluent-kafka and manual commits."""
 
 import re
 from collections.abc import Mapping, Sequence
@@ -13,9 +13,10 @@ _BENIGN = frozenset({KafkaError._PARTITION_EOF, KafkaError.UNKNOWN_TOPIC_OR_PART
 _METADATA_REFRESH_MS = 1000
 
 
-def topic_regex(prefix: str) -> str:
-    """Return a subscription pattern matching every topic under ``prefix``."""
-    return f"^{re.escape(prefix)}.*"
+def topic_regex(*prefixes: str) -> str:
+    """Return a subscription pattern matching every topic under any of ``prefixes``."""
+    escaped = "|".join(re.escape(prefix) for prefix in prefixes)
+    return f"^({escaped}).*" if len(prefixes) > 1 else f"^{escaped}.*"
 
 
 def consumer_config(bootstrap: str, group_id: str) -> dict[str, Any]:

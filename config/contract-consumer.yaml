@@ -14,6 +14,7 @@ max_flush_failures: 5
 
 # Restart required.
 topic_prefix: "vane.f1."
+telemetry_topic_prefix: "vane.telemetry."
 group_id: vane-contract-consumer
 dlq_topic: vane.dlq
 poll_max_messages: 500

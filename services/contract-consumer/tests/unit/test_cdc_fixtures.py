@@ -17,9 +17,10 @@ def load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text())  # type: ignore[no-any-return]  # json.loads is Any
 
 
-def test_every_stream_has_a_fixture() -> None:
+def test_every_stream_read_from_the_database_has_a_fixture() -> None:
     names = {path.name.split(".")[0] for path in FILES}
-    assert names == set(default_registry().streams())
+    streams = default_registry().streams()
+    assert names == {stream for stream in streams if not stream.startswith("telemetry_")}
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)

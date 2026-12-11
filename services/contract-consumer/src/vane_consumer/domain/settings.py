@@ -20,6 +20,7 @@ class ConsumerSettings(Settings):
         max_flush_failures: Consecutive failed flushes before the service stops.
         topic_prefix: Prefix of the CDC topics; the rest of the name is the stream.
         group_id: Consumer group (restart required).
+        telemetry_topic_prefix: Prefix of the telemetry topics (restart required).
         dlq_topic: Topic receiving quarantined messages (restart required).
         poll_max_messages: Most messages taken per poll (restart required).
 
@@ -31,6 +32,7 @@ class ConsumerSettings(Settings):
     flush_retry_backoff_seconds: float = Field(default=1.0, ge=0)
     max_flush_failures: int = Field(default=5, gt=0)
     topic_prefix: str = "vane.f1."
+    telemetry_topic_prefix: str = "vane.telemetry."
     group_id: str = "vane-contract-consumer"
     dlq_topic: str = "vane.dlq"
     poll_max_messages: int = Field(default=500, gt=0)

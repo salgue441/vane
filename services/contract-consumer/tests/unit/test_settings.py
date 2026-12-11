@@ -15,6 +15,7 @@ def test_defaults_match_the_plan() -> None:
     assert settings.max_rows == 5000
     assert settings.max_seconds == 2.0
     assert settings.topic_prefix == "vane.f1."
+    assert settings.telemetry_topic_prefix == "vane.telemetry."
     assert settings.dlq_topic == "vane.dlq"
 
 
