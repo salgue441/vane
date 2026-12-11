@@ -110,6 +110,10 @@ def wide_row(columns: int, value: str) -> str:
         + ", ".join(f"'g{n}'" for n in range(120))
         + "]) FROM dim_drivers",
         "SELECT regexp_extract(repeat('z', 4000), '((.*))', ['a', 'b', 'c'])",
+        "SELECT s[1:100000] FROM (SELECT string_agg(code, ',') OVER () AS s FROM dim_drivers)",
+        "SELECT regexp_extract(code, '((.*))', CAST('[a,b,c]' AS VARCHAR[])) FROM dim_drivers",
+        "SELECT regexp_extract(code, '((.*))', nationality) FROM dim_drivers",
+        "SELECT regexp_extract(code, '((.*))', ['a', code]) FROM dim_drivers",
         # a lambda runs once per element
         "SELECT list_transform(['a', 'b'], lambda x: CASE WHEN x = 'a' THEN '"
         + "y" * 200
@@ -173,6 +177,8 @@ def test_values_that_may_outgrow_the_budget_are_refused(sql: str, catalog: Catal
         "SELECT list(code) FILTER (WHERE id > 'a') FROM dim_drivers",
         "SELECT list_transform(['a', 'b'], lambda x: CASE WHEN x = 'a' THEN 'hi' ELSE 'lo' END)",
         "SELECT regexp_extract(surname, '([a-z]+)', 1) FROM dim_drivers",
+        "SELECT regexp_extract(surname, '([a-z]+) ([a-z]+)', ['first', 'last']) FROM dim_drivers",
+        "SELECT string_agg(code, ',') OVER (ORDER BY id) FROM dim_drivers",
         "SELECT EXISTS (SELECT * FROM dim_drivers)",
         "SELECT * FROM dim_drivers WHERE EXISTS (SELECT * FROM mart_race_results)",
     ],

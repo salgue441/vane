@@ -51,6 +51,15 @@ HUGE_VALUES = {
     "lpad width": "SELECT length(lpad('x', 40000000, 'y'))",
     "format nested width": "SELECT length(format('{:>{}}', 'x', 40000000))",
     "lateral alias doubling": doubling(12),
+    "regexp_extract groups from a cast list": (
+        "SELECT length(regexp_extract(repeat('z', 1000000), '"
+        + "(" * 40
+        + "(.*)"
+        + ")" * 40
+        + "', CAST('["
+        + ",".join(f"g{n}" for n in range(41))
+        + "]' AS VARCHAR[]))::VARCHAR)"
+    ),
     "regexp_extract nested groups": (
         "SELECT length(regexp_extract(repeat('z', 1000000), '"
         + "(" * 40
@@ -77,6 +86,10 @@ WIDE_VECTORS = {
         "SELECT max(length(upper(CASE WHEN i % 2 = 0 THEN"
         " (SELECT string_agg(j::VARCHAR, ',') FROM range(10000) u(j)) END)))"
         " FROM range(10000) t(i)"
+    ),
+    "a per-row slice of a window string_agg": (
+        "SELECT max(length(s[i % 3 + 1:1000000]))"
+        " FROM (SELECT string_agg(i::VARCHAR, ',') OVER () AS s, i FROM range(10000) t(i))"
     ),
     "a lambda that maps every element to a literal": (
         "SELECT max(len(list_transform(["
@@ -133,6 +146,13 @@ COVERED = {
     "sorting wide rows": (
         "SELECT count(*) FROM (SELECT lpad(i::VARCHAR, 1000, 'x') AS v FROM range(40000) t(i)"
         " ORDER BY v)"
+    ),
+    "a running-frame window string_agg": (
+        "SELECT max(length(s)) FROM"
+        " (SELECT string_agg(i::VARCHAR, ',') OVER (ORDER BY i) AS s FROM range(20000) t(i))"
+    ),
+    "a running-frame window list": (
+        "SELECT max(len(l)) FROM (SELECT list(i) OVER (ORDER BY i) AS l FROM range(20000) t(i))"
     ),
     "a fixed-size array in every row": (
         "SELECT count(x) FROM (SELECT NULL::INTEGER[100000] AS x FROM range(10000))"
