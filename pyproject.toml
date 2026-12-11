@@ -83,7 +83,7 @@ skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
 
 [tool.importlinter]
-root_packages = ["vane_config", "vane_contracts", "vane_replayer", "vane_consumer"]
+root_packages = ["vane_config", "vane_contracts", "vane_replayer", "vane_consumer", "vane_runner"]
 
 [[tool.importlinter.contracts]]
 name = "vane_config: domain and ports never import adapters"
@@ -102,6 +102,12 @@ name = "vane_consumer: domain, ports and app never import adapters"
 type = "forbidden"
 source_modules = ["vane_consumer.domain", "vane_consumer.ports", "vane_consumer.app"]
 forbidden_modules = ["vane_consumer.adapters"]
+
+[[tool.importlinter.contracts]]
+name = "vane_runner: domain, ports and app never import adapters"
+type = "forbidden"
+source_modules = ["vane_runner.domain", "vane_runner.ports", "vane_runner.app"]
+forbidden_modules = ["vane_runner.adapters"]
 
 [[tool.importlinter.contracts]]
 name = "workspace packages stay independent of each other"
