@@ -1,0 +1,50 @@
+entity,season_year,rule,reason
+driver,1950,best_results_only,Only each driver's best 4 results counted towards the championship (dropped scores); computed points sum every result
+driver,1951,best_results_only,Only each driver's best 4 results counted towards the championship (dropped scores); computed points sum every result
+driver,1952,best_results_only,Only each driver's best 4 results counted towards the championship (dropped scores); computed points sum every result
+driver,1953,best_results_only,Only each driver's best 4 results counted towards the championship (dropped scores); computed points sum every result
+driver,1954,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1955,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1956,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1957,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1958,best_results_only,Only each driver's best 6 results counted towards the championship (dropped scores); computed points sum every result
+driver,1959,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1960,best_results_only,Only each driver's best 6 results counted towards the championship (dropped scores); computed points sum every result
+driver,1961,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1962,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1963,best_results_only,Only each driver's best 6 results counted towards the championship (dropped scores); computed points sum every result
+driver,1964,best_results_only,Only each driver's best 6 results counted towards the championship (dropped scores); computed points sum every result
+driver,1965,best_results_only,Only each driver's best 6 results counted towards the championship (dropped scores); computed points sum every result
+driver,1966,best_results_only,Only each driver's best 5 results counted towards the championship (dropped scores); computed points sum every result
+driver,1977,best_results_per_half_season,"Only each driver's best 8 of the first 9 races and best 7 of the last 8 counted (dropped scores, season split in two halves); computed points sum every result"
+driver,1979,best_results_per_half_season,"Only each driver's best 4 of the first 7 races and best 4 of the last 8 counted (dropped scores, season split in two halves); computed points sum every result"
+driver,1980,best_results_per_half_season,"Only each driver's best 5 of the first 7 races and best 5 of the last 7 counted (dropped scores, season split in two halves); computed points sum every result"
+driver,1985,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+driver,1986,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+driver,1987,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+driver,1988,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+driver,1989,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+driver,1990,best_results_only,Only each driver's best 11 results counted towards the championship (dropped scores); computed points sum every result
+team,1958,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1959,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1960,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1961,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1962,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1963,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1964,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1965,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1966,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1967,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1968,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1969,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1970,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1971,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1972,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1973,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1974,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1975,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1976,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1977,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,1978,best_car_per_race,"Only the best-placed car of a team scored for the constructors' championship, and until 1966 only its best results counted; computed points sum every car"
+team,2007,team_excluded,McLaren was excluded from the constructors' championship (reference points zero); computed points include its results
+team,2020,points_deduction,Racing Point had 15 constructors' points deducted (championship adjustment in the source); computed points do not apply it

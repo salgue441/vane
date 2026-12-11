@@ -1,0 +1,37 @@
+version: 2
+
+seeds:
+  - name: reconciliation_exceptions
+    description: >
+      Seasons in which computed standings points are expected to exceed the
+      reference (official) standings, with the rule that explains it. A season
+      listed here tolerates a mismatch only in the direction computed above
+      reference; any other difference fails the reconciliation tests, and a
+      listed season that reconciles exactly fails reconciliation_exceptions_are_needed.
+    config:
+      column_types:
+        entity: varchar
+        season_year: integer
+        rule: varchar
+        reason: varchar
+    columns:
+      - name: entity
+        description: driver or team.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [driver, team]
+      - name: season_year
+        description: Season the exception applies to.
+        data_tests: [not_null]
+      - name: rule
+        description: Short name of the championship rule that explains the difference.
+        data_tests: [not_null]
+      - name: reason
+        description: Human-readable explanation, including the rule applied by the governing body.
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [entity, season_year]
