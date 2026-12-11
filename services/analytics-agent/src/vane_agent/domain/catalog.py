@@ -40,7 +40,8 @@ class TableInfo:
         name: Relation name in the snapshot.
         description: What the table is for.
         grain: What one row stands for, from ``meta.grain``; may be empty.
-        joins: Ways to join it to other tables, from ``meta.joins``.
+        joins: Ways to join it to other tables, from ``meta.join_keys`` or
+            ``meta.joins``.
         columns: Columns in documentation order.
 
     """
@@ -171,7 +172,7 @@ def _table(node: Mapping[str, Any]) -> TableInfo:
         name,
         str(node.get("description") or ""),
         str(meta.get("grain") or ""),
-        tuple(_join_text(entry) for entry in meta.get("joins") or ()),
+        (*(_join_text(entry) for entry in meta.get("joins") or ()), *_key_joins(name, meta)),
         _columns(node.get("columns")),
     )
 
@@ -189,6 +190,14 @@ def _join_text(entry: object) -> str:
     if isinstance(entry, Mapping):
         return f"{entry.get('to', '')} on {entry.get('on', '')}"
     return str(entry)
+
+
+def _key_joins(name: str, meta: Mapping[str, Any]) -> tuple[str, ...]:
+    """Spell out ``meta.join_keys``, a map of column to ``table.column``."""
+    keys = meta.get("join_keys")
+    if not isinstance(keys, Mapping):
+        return ()
+    return tuple(f"{name}.{column} = {target}" for column, target in keys.items())
 
 
 def _columns(raw: object) -> tuple[ColumnInfo, ...]:
