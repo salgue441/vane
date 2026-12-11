@@ -1,0 +1,19 @@
+# Settings of the contract consumer. Reloadable on file change or SIGHUP:
+# max_rows, max_seconds, poll_timeout_seconds, flush_retry_backoff_seconds,
+# max_flush_failures. Everything else needs a restart. Secrets and endpoints
+# come from environment variables, never from this file.
+
+# Flush to Bronze when this many rows are buffered ...
+max_rows: 5000
+# ... or when the oldest buffered row is this many seconds old.
+max_seconds: 2.0
+poll_timeout_seconds: 0.5
+# After a failed flush wait, retry, and stop the service after this many in a row.
+flush_retry_backoff_seconds: 1.0
+max_flush_failures: 5
+
+# Restart required.
+topic_prefix: "vane.f1."
+group_id: vane-contract-consumer
+dlq_topic: vane.dlq
+poll_max_messages: 500
