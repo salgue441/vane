@@ -1,0 +1,38 @@
+[project]
+name = "vane-evals"
+version = "0.1.0"
+description = "Measures the analytics agent against a golden dataset on a frozen snapshot"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "duckdb>=2.0.1",
+    "langgraph>=1.3.2",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "vane-agent",
+    "vane-config",
+    "vane-consumer",
+    "vane-contracts",
+    "vane-models",
+    "vane-replayer",
+    "vane-runner",
+    "vane-snapshots",
+]
+
+[project.scripts]
+vane-eval = "vane_evals.main:run"
+
+[tool.uv.sources]
+vane-agent = { workspace = true }
+vane-config = { workspace = true }
+vane-consumer = { workspace = true }
+vane-contracts = { workspace = true }
+vane-models = { workspace = true }
+vane-replayer = { workspace = true }
+vane-runner = { workspace = true }
+vane-snapshots = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

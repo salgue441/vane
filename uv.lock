@@ -13,6 +13,7 @@ members = [
     "vane-config",
     "vane-consumer",
     "vane-contracts",
+    "vane-evals",
     "vane-models",
     "vane-replayer",
     "vane-runner",
@@ -3404,6 +3405,41 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "pydantic", specifier = ">=2.14.4" }]
+
+[[package]]
+name = "vane-evals"
+version = "0.1.0"
+source = { editable = "packages/vane-evals" }
+dependencies = [
+    { name = "duckdb" },
+    { name = "langgraph" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "vane-agent" },
+    { name = "vane-config" },
+    { name = "vane-consumer" },
+    { name = "vane-contracts" },
+    { name = "vane-models" },
+    { name = "vane-replayer" },
+    { name = "vane-runner" },
+    { name = "vane-snapshots" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "langgraph", specifier = ">=1.3.2" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "vane-agent", editable = "services/analytics-agent" },
+    { name = "vane-config", editable = "packages/vane-config" },
+    { name = "vane-consumer", editable = "services/contract-consumer" },
+    { name = "vane-contracts", editable = "packages/vane-contracts" },
+    { name = "vane-models", editable = "packages/vane-models" },
+    { name = "vane-replayer", editable = "services/replayer" },
+    { name = "vane-runner", editable = "services/pipeline-runner" },
+    { name = "vane-snapshots", editable = "packages/vane-snapshots" },
+]
 
 [[package]]
 name = "vane-models"
