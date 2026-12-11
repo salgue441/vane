@@ -89,19 +89,17 @@ class IngestService:
 
         Returns:
             True when everything buffered was delivered and committed; False
-            when delivery failed, in which case nothing past the failure was
-            committed and the broker will redeliver it.
+            when delivery failed, in which case only the durable prefix was
+            committed and the broker will redeliver the rest.
 
         """
-        try:
-            self._deliver()
-            self._commit()
-        except Exception:
-            logger.exception("final flush failed; uncommitted messages will be redelivered")
-            return False
-        finally:
-            self._deps.source.close()
-        return True
+        failure = self._try_flush()
+        self._deps.source.close()
+        if failure is not None:
+            logger.error(
+                "final flush failed; uncommitted messages will be redelivered", exc_info=failure
+            )
+        return failure is None
 
     def _ingest(self, settings: ConsumerSettings) -> None:
         messages = self._deps.source.poll(settings.poll_timeout_seconds)
@@ -156,17 +154,28 @@ class IngestService:
         return self._batcher.should_flush(now, settings.max_rows, settings.max_seconds)
 
     def _flush(self, settings: ConsumerSettings) -> None:
+        failure = self._try_flush()
+        if failure is None:
+            self._failures = 0
+            return
+        self._failures += 1
+        logger.error("flush failed (%d in a row)", self._failures, exc_info=failure)
+        if self._failures >= settings.max_flush_failures:
+            msg = f"delivery failed {self._failures} times in a row"
+            raise IngestAbortedError(msg) from failure
+
+    def _try_flush(self) -> Exception | None:
+        """Deliver and commit; commit whatever is durable even if delivery failed."""
+        failure: Exception | None = None
         try:
             self._deliver()
+        except Exception as error:
+            failure = error
+        try:
             self._commit()
         except Exception as error:
-            self._failures += 1
-            logger.exception("flush failed (%d in a row)", self._failures)
-            if self._failures >= settings.max_flush_failures:
-                msg = f"delivery failed {self._failures} times in a row"
-                raise IngestAbortedError(msg) from error
-        else:
-            self._failures = 0
+            failure = failure or error
+        return failure
 
     def _deliver(self) -> None:
         """Deliver every buffered group, so one failing sink does not stall the other.

@@ -151,8 +151,20 @@ def logs(draw: st.DrawFn) -> list[tuple[RawMessage, Kind]]:
 scripts = st.lists(st.booleans(), max_size=6)
 
 
-@settings(max_examples=300, deadline=None)
-@given(
+@dataclass(frozen=True)
+class Scenario:
+    log: list[tuple[RawMessage, Kind]]
+    poll_size: int
+    max_rows: int
+    max_seconds: int
+    max_failures: int
+    bronze_script: list[bool]
+    dlq_script: list[bool]
+    commit_script: list[bool]
+
+
+scenarios = st.builds(
+    Scenario,
     log=logs(),
     poll_size=st.integers(1, 5),
     max_rows=st.integers(1, 6),
@@ -162,29 +174,31 @@ scripts = st.lists(st.booleans(), max_size=6)
     dlq_script=scripts,
     commit_script=scripts,
 )
-def test_an_offset_is_committed_only_after_everything_below_it_is_durable(  # noqa: PLR0913  (hypothesis arguments)
-    log: list[tuple[RawMessage, Kind]],
-    poll_size: int,
-    max_rows: int,
-    max_seconds: int,
-    max_failures: int,
-    bronze_script: list[bool],
-    dlq_script: list[bool],
-    commit_script: list[bool],
+
+
+@settings(max_examples=300, deadline=None)
+@given(scenario=scenarios)
+def test_an_offset_is_committed_only_after_everything_below_it_is_durable(
+    scenario: Scenario,
 ) -> None:
-    flaky = [Flaky(bronze_script), Flaky(dlq_script), Flaky(commit_script)]
+    log, max_seconds = scenario.log, scenario.max_seconds
+    flaky = [
+        Flaky(scenario.bronze_script),
+        Flaky(scenario.dlq_script),
+        Flaky(scenario.commit_script),
+    ]
     bronze, dlq = FlakyBronze(flaky[0]), FlakyDlq(flaky[1])
     durable = Durable(bronze, dlq)
-    source = CheckingSource(log, poll_size, flaky[2], durable)
+    source = CheckingSource(log, scenario.poll_size, flaky[2], durable)
     clock = FakeClock()
     registry = default_registry()
     store = SettingsStore(
         ConsumerSettings,
         StubSource(
             {
-                "max_rows": max_rows,
+                "max_rows": scenario.max_rows,
                 "max_seconds": max_seconds,
-                "max_flush_failures": max_failures,
+                "max_flush_failures": scenario.max_failures,
                 "flush_retry_backoff_seconds": 0,
             }
         ),
