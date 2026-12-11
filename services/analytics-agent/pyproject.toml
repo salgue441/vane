@@ -1,0 +1,23 @@
+[project]
+name = "vane-agent"
+version = "0.1.0"
+description = "Governed Text-to-SQL agent over the published Gold snapshot"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "duckdb>=2.0.1",
+    "sqlglot>=30.40.0",
+    "vane-config",
+    "vane-models",
+    "vane-snapshots",
+]
+
+[tool.uv.sources]
+vane-config = { workspace = true }
+vane-models = { workspace = true }
+vane-snapshots = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
