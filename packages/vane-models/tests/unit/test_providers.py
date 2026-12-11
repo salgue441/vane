@@ -1,5 +1,5 @@
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -15,6 +15,9 @@ from vane_models.adapters.rules_classifier import RulesClassifier
 from vane_models.adapters.sklearn_classifier import SklearnTextClassifier
 from vane_models.app.settings import ModelSection
 from vane_models.providers import default_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _section(provider: str, model: str = "test-model", **kwargs: object) -> ModelSection:
