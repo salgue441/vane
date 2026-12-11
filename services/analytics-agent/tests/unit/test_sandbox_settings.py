@@ -39,6 +39,7 @@ def setting(connection: duckdb.DuckDBPyConnection, name: str) -> object:
         ("allow_persistent_secrets", "false"),
         ("python_enable_replacements", "false"),
         ("threads", "2"),
+        ("async_threads", "1"),
         ("temp_directory", ""),
         ("access_mode", "read_only"),
     ],
