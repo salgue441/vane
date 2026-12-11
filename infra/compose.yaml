@@ -4,9 +4,8 @@ name: vane
 
 # Memory budget (mem_limit, MB): infrastructure 3200 (postgres 768, redpanda 1024,
 # object-store 512, bucket-init 128, debezium-server 768) plus the applications
-# replayer 256, contract-consumer 512 = 3968 for the `core` profile. The
-# pipeline-runner (1536) is in the `pipeline` profile, which `make up` enables
-# once warehouse/ exists: 5504 in total, well under the 8 GB ceiling.
+# replayer 256, contract-consumer 512, pipeline-runner 1536: 5504 in total,
+# under the 8 GB ceiling.
 
 # Liveness of the Python services: each touches its heartbeat file in every
 # loop iteration; the check fails when the file is missing or older than
@@ -223,7 +222,7 @@ services:
       VANE_HEARTBEAT_FILE: /run/vane/heartbeat
       VANE_HEARTBEAT_MAX_AGE: "60"
     volumes:
-      - ../config:/app/config:ro
+      - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
       - ${VANE_DATA_HOST_DIR:-../data}:/data:ro
       - ../services/replayer/tests/fixtures/weekend:/fixture:ro
     tmpfs:
@@ -264,17 +263,15 @@ services:
       VANE_HEARTBEAT_FILE: /run/vane/heartbeat
       VANE_HEARTBEAT_MAX_AGE: "60"
     volumes:
-      - ../config:/app/config:ro
+      - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
     tmpfs:
       - /tmp:size=64m
       - /run/vane:uid=10001,gid=10001,mode=0700,size=1m
     healthcheck: *heartbeat-check
 
-  # Needs warehouse/ (the dbt project) at image build time, so it lives in its
-  # own profile. `make up` enables `pipeline` when warehouse/ exists.
   pipeline-runner:
     <<: *app
-    profiles: [pipeline]
+    profiles: [core]
     build:
       context: ..
       dockerfile: infra/docker/Dockerfile
@@ -303,7 +300,7 @@ services:
       # A cycle (dbt build) can outlast interval_seconds; allow for it.
       VANE_HEARTBEAT_MAX_AGE: "300"
     volumes:
-      - ../config:/app/config:ro
+      - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
       - ${VANE_SNAPSHOT_HOST_DIR:-../var/snapshots}:/var/vane/snapshots
     tmpfs:
       - /tmp:size=512m

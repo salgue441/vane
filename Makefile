@@ -1,10 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama check clean build up down logs ps nuke data replay-status check-data dbt-build dbt-test dbt-docs
 
-# The pipeline-runner image needs the dbt project, so its profile is enabled
-# only when warehouse/ exists.
-PROFILES = --profile core $(if $(wildcard warehouse/dbt_project.yml),--profile pipeline)
-COMPOSE = docker compose --env-file .env -f infra/compose.yaml $(PROFILES)
+COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
 # `make up FIXTURE=1` replays the committed fixture weekend instead of the
 # downloaded dump. The runner container runs as the host user so the snapshot
@@ -12,6 +9,7 @@ COMPOSE = docker compose --env-file .env -f infra/compose.yaml $(PROFILES)
 SNAPSHOT_DIR ?= var/snapshots
 DATA_DIR ?= data
 export VANE_DATA_HOST_DIR := $(abspath $(DATA_DIR))
+export VANE_SNAPSHOT_HOST_DIR := $(abspath $(SNAPSHOT_DIR))
 export VANE_UID := $(shell id -u)
 export VANE_GID := $(shell id -g)
 ifneq ($(FIXTURE),)
