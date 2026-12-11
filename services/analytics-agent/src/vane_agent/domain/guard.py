@@ -15,10 +15,10 @@ from sqlglot import exp
 from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.guard_calls import calls_only_approved_functions
 from vane_agent.domain.guard_functions import (
-    bounds_string_growth,
     calls_no_forbidden_function,
     passes_no_path_to_unknown_functions,
 )
+from vane_agent.domain.guard_growth import bounds_value_growth
 from vane_agent.domain.guard_limit import apply_limit, limits_are_plain_integers
 from vane_agent.domain.guard_parse import DIALECT, GuardRejectedError, parse_single
 from vane_agent.domain.guard_structure import (
@@ -49,7 +49,7 @@ RULES: tuple[Rule, ...] = (
     calls_no_forbidden_function,
     calls_only_approved_functions,
     passes_no_path_to_unknown_functions,
-    bounds_string_growth,
+    bounds_value_growth,
     uses_only_allowed_table_functions,
     uses_plain_sources,
     qualifies_tables_only_as_main,

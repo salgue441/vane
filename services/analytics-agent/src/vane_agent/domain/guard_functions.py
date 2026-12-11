@@ -8,17 +8,12 @@ rejection says *why* (external access rather than just an unlisted function)
 and so that a mistaken entry in the allow-list is not enough to let them run.
 """
 
-import re
-
 from sqlglot import exp
 
 from vane_agent.domain.guard_paths import looks_like_path
 from vane_agent.domain.guard_structure import RuleContext
 from vane_agent.domain.names import fold
 from vane_agent.domain.results import GuardViolation
-
-MAX_STRING_SIZE = 10_000
-"""Largest literal width ``repeat``, ``lpad`` and ``rpad`` may be given."""
 
 _EXTERNAL_PREFIXES = (
     "read_",
@@ -51,7 +46,6 @@ _FORBIDDEN_NAMES = frozenset(
         "bar",
     }
 )
-_BIG_WIDTH = re.compile(r"\d{4,}")
 
 
 def calls_no_forbidden_function(
@@ -89,19 +83,6 @@ def passes_no_path_to_unknown_functions(
     return ()
 
 
-def bounds_string_growth(tree: exp.Expr, _context: RuleContext) -> tuple[GuardViolation, ...]:
-    """Reject ``repeat``, ``lpad``, ``rpad``, ``printf`` and ``format`` that may build huge strings.
-
-    DuckDB does not charge a single huge string against ``memory_limit``
-    (verified on 2.0.1), so the width must be a small literal and a format
-    string must be a literal without ``*`` or a four-digit width.
-    """
-    for node in tree.find_all(exp.Repeat, exp.Pad, exp.Format):
-        if not _bounded(node):
-            return (GuardViolation.FORBIDDEN_FUNCTION,)
-    return ()
-
-
 def function_name(node: exp.Func) -> str:
     """Return the SQL name of a function call with ASCII letters lowercased.
 
@@ -127,26 +108,3 @@ def _is_forbidden(name: str) -> bool:
 
 def _string_literals(call: exp.Anonymous) -> list[str]:
     return [str(literal.this) for literal in call.find_all(exp.Literal) if literal.is_string]
-
-
-def _bounded(node: exp.Expr) -> bool:
-    if isinstance(node, exp.Format):
-        return _bounded_format(node)
-    size = node.args.get("times" if isinstance(node, exp.Repeat) else "expression")
-    return _is_small_integer(size)
-
-
-def _is_small_integer(node: object) -> bool:
-    return (
-        isinstance(node, exp.Literal)
-        and not node.is_string
-        and node.name.isdecimal()
-        and int(node.name) <= MAX_STRING_SIZE
-    )
-
-
-def _bounded_format(node: exp.Format) -> bool:
-    pattern = node.this
-    if not (isinstance(pattern, exp.Literal) and pattern.is_string):
-        return False
-    return "*" not in pattern.name and _BIG_WIDTH.search(pattern.name) is None
