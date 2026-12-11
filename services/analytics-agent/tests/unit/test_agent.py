@@ -258,7 +258,7 @@ def test_an_ambiguous_question_is_asked_back_and_resumed(rig: Rig) -> None:
     assert second.query_id == first.query_id
     assert second.answer.route is Route.ANSWER
     assert second.answer.result is not None
-    assert "minimum single lap time" in rig.prompt(0)
+    assert "shortest single lap" in rig.prompt(0)
 
 
 def test_a_clarification_survives_a_restart(rig: Rig) -> None:
@@ -324,6 +324,13 @@ def test_a_question_outside_the_domain_is_refused_without_sql(rig: Rig, question
     assert answer.sql is None
     assert rig.chat.requests == []
     assert rig.engine.executed == []
+
+
+def test_a_question_about_the_future_is_refused_whatever_the_classifier_thinks(rig: Rig) -> None:
+    outcome = rig.service.ask("Which driver will win the championship next season?")
+
+    assert outcome.answer.route is Route.REFUSE_UNANSWERABLE
+    assert rig.chat.requests == []
 
 
 def test_the_classifier_can_refuse_a_question_that_uses_domain_words(rig: Rig) -> None:

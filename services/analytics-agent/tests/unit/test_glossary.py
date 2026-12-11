@@ -85,6 +85,59 @@ def test_other_questions_are_out_of_scope(shipped: Glossary, question: str) -> N
     assert not shipped.in_scope(question)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Which driver will win the championship next season?",
+        "Who will be champion in 2031?",
+        "Which team will score the most points next year?",
+        "How many races is Hamilton going to win?",
+        "Predict the winner of the next Italian Grand Prix.",
+        "What is your prediction for the title?",
+        "Who is likely to win the next race?",
+    ],
+)
+def test_a_question_about_the_future_cannot_be_answered(shipped: Glossary, question: str) -> None:
+    assert shipped.asks_for_the_unrecorded(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Who won the championship last season?",
+        "Who won the race after the 2019 Monaco Grand Prix?",
+        "How many races did Will Stevens finish?",
+        "Which driver went on to win the most races?",
+        "Who finished next to Hamilton on the podium?",
+    ],
+)
+def test_a_question_about_the_past_is_not_taken_for_one_about_the_future(
+    shipped: Glossary, question: str
+) -> None:
+    assert not shipped.asks_for_the_unrecorded(question)
+
+
+def test_a_pattern_for_unrecorded_questions_must_compile() -> None:
+    with pytest.raises(ValidationError):
+        Glossary.model_validate({"terms": [], "scope_terms": ["race"], "unrecorded": ["("]})
+
+
+@pytest.mark.parametrize("term", ["fastest", "fastest lap"])
+def test_the_fastest_lap_is_read_from_the_race_and_not_from_qualifying(
+    shipped: Glossary, term: str
+) -> None:
+    found = next(entry for entry in shipped.terms if entry.term == term)
+    text = (
+        next(o.hint_for_sql for o in found.options if o.label == "fastest lap")
+        if found.options
+        else found.definition
+    )
+
+    assert "race" in text.casefold()
+    assert "fastest_lap_ms" in text
+    assert "not qualifying" in text.casefold()
+
+
 def entry(**overrides: object) -> dict[str, object]:
     option = {"label": "a", "meaning": "A", "hint_for_sql": "use a"}
     values: dict[str, object] = {
