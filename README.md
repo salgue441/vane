@@ -68,8 +68,10 @@ flowchart LR
     SNAP --> AG[analytics-agent]
     HEALTH --> AG
     MAN --> AG
-    SNAP -.frozen copy.-> EV[eval harness]
-    EV --> AG
+    SRC -.Jolpica dump only.-> EVB[eval snapshot builder<br/>backfill, Bronze, dbt, publish]
+    EVB --> FROZEN[(frozen eval snapshot)]
+    FROZEN --> EV[eval harness]
+    EV -->|runs its own agent| AG
 ```
 
 Three zones, each with one direction of data flow: operational (the replayer
