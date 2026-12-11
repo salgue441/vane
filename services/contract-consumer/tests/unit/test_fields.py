@@ -6,11 +6,11 @@ from uuid import UUID
 
 import pytest
 from pydantic import AwareDatetime, Field
+
+from vane_consumer.domain.fields import FieldKind, FieldSpec, UnsupportedFieldError, field_specs
 from vane_contracts.catalog import default_registry
 from vane_contracts.domain.base import Contract
 from vane_contracts.streams.common import Points62, Position
-
-from vane_consumer.domain.fields import FieldKind, FieldSpec, UnsupportedFieldError, field_specs
 
 
 class Colour(StrEnum):
