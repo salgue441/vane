@@ -1,0 +1,169 @@
+version: 2
+
+models:
+  - name: mart_lap_pace
+    description: >
+      Pace of each driver entry in a race session: one row per driver entry
+      per Grand Prix race (session_type R) or sprint (SR), for entries that
+      have lap data (lap times exist from 1996). fastest_lap_ms is the
+      "fastest lap" of the glossary: the minimum lap time of the driver in
+      the session, laps deleted by the stewards excluded. race_pace_ms is the
+      "race pace" of the glossary: the median clean-lap time. A clean lap is
+      a lap with a recorded time that is not the first lap, not a pit in-lap
+      (the lap of a pit stop) and not an out-lap (the lap after a pit stop),
+      is not deleted, and is not run under neutralisation. Race-control data
+      (safety car, virtual safety car, red flag) does not exist in this
+      warehouse, so neutralisation is inferred from the times: (1) a lap
+      number is neutralised when the median lap time of the whole field on
+      that lap is more than 10 percent above the session's typical lap (the
+      median over laps of the field median), which removes safety car,
+      virtual safety car and red-flag laps for every driver at once; (2) a
+      lap is dropped when it is more than 10 percent slower than the driver's
+      own median over the laps left after the other rules, which removes
+      spins, mistakes and heavy traffic and, before 2011, pit in-laps and
+      out-laps (pit stop data exists only from 2011, so before then the pit
+      laps are removed by this rule only). The thresholds are the dbt vars
+      neutralised_lap_ratio and slow_lap_ratio. consistency_ms is the
+      interquartile range (75th minus 25th percentile) of the clean lap times:
+      lower is more consistent; it is null with fewer than 5 clean laps.
+    meta:
+      grain: one row per driver entry per race session (R or SR) with lap data
+      primary_key: result_id
+      join_keys:
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    columns:
+      - name: result_id
+        description: Entry identifier; equals result_id of mart_race_results, so the pace joins to the result of the same entry.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('mart_race_results')
+                field: result_id
+      - name: race_id
+        description: Round the session belongs to. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: session_id
+        description: Identifier of the race or sprint session.
+        data_tests: [not_null]
+      - name: session_type
+        description: "Kind of session: R is the Grand Prix race, SR is the sprint race."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [R, SR]
+      - name: is_sprint
+        description: True for sprint race sessions (SR).
+        data_tests: [not_null]
+      - name: season_year
+        description: Championship season.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix.
+      - name: driver_id
+        description: Driver. Join to dim_drivers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: Full name of the driver.
+      - name: team_id
+        description: Team the driver represented in the session. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team.
+      - name: total_laps
+        description: Number of laps with data for the entry, with or without a lap time.
+        data_tests: [not_null]
+      - name: fastest_lap_ms
+        description: Fastest lap of the driver in the session in milliseconds (minimum lap time, deleted laps excluded). Null when no lap has a time.
+      - name: clean_lap_count
+        description: Number of clean laps (see the model description for the rule).
+        data_tests: [not_null]
+      - name: race_pace_ms
+        description: Race pace, the median clean-lap time in milliseconds, rounded. Null when the driver has no clean lap.
+      - name: consistency_ms
+        description: Interquartile range of the clean lap times in milliseconds, rounded; lower is more consistent. Null with fewer than 5 clean laps.
+
+  - name: mart_pit_stops
+    description: >
+      Pit stops of each team in each Grand Prix race: one row per team per
+      race, counting all the team's cars. Pit stop data exists from 2011;
+      sprint stops are not included. duration_ms values are the time the
+      source records for a stop (pit-lane time). Stops with no recorded
+      duration are counted in stop_count but ignored for the median and the
+      fastest time. Very long stops (more than the dbt var
+      long_stop_threshold_ms, 60 seconds, typically red-flag stops or
+      repairs) are kept in every figure and counted in long_stop_count so
+      they can be told apart; use fastest_duration_ms for the best stop and be
+      aware that median_duration_ms includes long stops.
+    meta:
+      grain: one row per team per Grand Prix race
+      primary_key: [race_id, team_id]
+      join_keys:
+        race_id: dim_races.race_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [race_id, team_id]
+    columns:
+      - name: race_id
+        description: Round of the race. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: season_year
+        description: Championship season.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix.
+      - name: team_id
+        description: Team. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team.
+      - name: stop_count
+        description: Total number of pit stops made by the team's cars in the race.
+        data_tests: [not_null]
+      - name: timed_stop_count
+        description: Number of those stops that have a recorded duration.
+        data_tests: [not_null]
+      - name: median_duration_ms
+        description: Median duration of the timed stops in milliseconds, rounded; long stops are included. Null when no stop is timed.
+      - name: fastest_duration_ms
+        description: Duration of the team's fastest timed stop in the race in milliseconds. Null when no stop is timed.
+      - name: long_stop_count
+        description: Number of timed stops longer than long_stop_threshold_ms (60 seconds), which are usually red-flag stops or repairs.
+        data_tests: [not_null]

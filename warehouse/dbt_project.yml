@@ -17,6 +17,14 @@ vars:
   # <table>/dt=YYYY-MM-DD/*.parquet. Tests pass a local directory.
   bronze_root: "{{ env_var('VANE_BRONZE_ROOT', 's3://' ~ env_var('VANE_S3_BUCKET', 'bronze')) }}"
 
+  # Clean-lap rule of mart_lap_pace: a lap number is neutralised when the field's
+  # median lap time is more than this ratio of the session's typical lap.
+  neutralised_lap_ratio: 1.10
+  # A lap is dropped when it is slower than this ratio of the driver's own median.
+  slow_lap_ratio: 1.10
+  # Stops longer than this are flagged in mart_pit_stops (kept in every figure).
+  long_stop_threshold_ms: 60000
+
 models:
   vane:
     silver:
