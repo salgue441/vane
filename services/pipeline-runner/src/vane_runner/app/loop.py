@@ -55,15 +55,15 @@ class RunLoop:
             settings = self._settings()
             started = self._clock.monotonic()
             self._beat()
-            self._cycle(settings.keep_snapshots)
+            self._cycle(settings)
             self._beat()
             cycles += 1
             self._wait(settings.interval_seconds - (self._clock.monotonic() - started))
         return cycles
 
-    def _cycle(self, keep_snapshots: int) -> None:
+    def _cycle(self, settings: RunnerSettings) -> None:
         try:
-            run_cycle(self._ports, keep_snapshots)
+            run_cycle(self._ports, settings.keep_snapshots, settings.anomaly)
         except Exception:
             logger.exception("cycle could not be recorded")
 

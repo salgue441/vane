@@ -27,7 +27,14 @@ def test_the_file_is_health_json_in_the_documented_shape(tmp_path: Path) -> None
 
     document = json.loads((tmp_path / "health.json").read_text())
 
-    assert set(document) == {"last_attempt", "last_success", "row_counts", "dlq_counts"}
+    assert set(document) == {
+        "last_attempt",
+        "last_success",
+        "row_counts",
+        "dlq_counts",
+        "dlq_rate",
+        "lap_anomalies",
+    }
     assert document["last_attempt"]["status"] == "success"
 
 

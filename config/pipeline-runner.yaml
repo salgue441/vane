@@ -1,6 +1,15 @@
-# Pipeline runner settings. interval_seconds and keep_snapshots are reloaded on
-# file change or SIGHUP; gold_schema and dbt_vars are read once at start-up.
+# Pipeline runner settings. interval_seconds, keep_snapshots and anomaly are
+# reloaded on file change or SIGHUP; gold_schema and dbt_vars are read once at
+# start-up.
 interval_seconds: 60     # time between the starts of two cycles
 keep_snapshots: 5        # newest published snapshots to retain
 gold_schema: gold        # dbt schema whose models are published
 dbt_vars: {}             # variables passed to every dbt build
+
+# Data-quality scores written to health.json. Raw scores are always stored.
+anomaly:
+  dlq_bucket_seconds: 60     # width of one interval of the dead-letter series
+  dlq_window_buckets: 60     # intervals in the series
+  dlq_zscore_threshold: 3.5  # robust z-score above which a busy interval is a spike
+  lap_score_threshold: 0.1   # Isolation Forest score above which a lap is anomalous
+  lap_sessions: 20           # most recent race sessions scored

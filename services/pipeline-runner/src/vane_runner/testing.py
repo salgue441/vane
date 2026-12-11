@@ -1,12 +1,13 @@
 """In-memory fakes of the runner's ports, for tests of code that depends on them."""
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import duckdb
 
+from vane_runner.domain.anomaly import SessionLaps
 from vane_runner.domain.build import BuildResult
 from vane_runner.domain.health import Health
 from vane_runner.domain.run_id import format_run_id
@@ -118,17 +119,49 @@ class FixedDlq:
     """Dead-letter counts that are fixed, or an error."""
 
     def __init__(
-        self, counts: Mapping[str, int] | None = None, error: Exception | None = None
+        self,
+        counts: Mapping[str, int] | None = None,
+        error: Exception | None = None,
+        *,
+        times: Sequence[datetime] = (),
+        times_error: Exception | None = None,
     ) -> None:
-        """Return ``counts`` or raise ``error``."""
+        """Return ``counts`` and ``times``, or raise the matching error."""
         self._counts = dict(counts or {})
         self._error = error
+        self._times = list(times)
+        self._times_error = times_error
 
     def counts(self) -> Mapping[str, int]:
         """Return the counts, or raise."""
         if self._error:
             raise self._error
         return self._counts
+
+    def times(self) -> Sequence[datetime]:
+        """Return the times, or raise."""
+        if self._times_error:
+            raise self._times_error
+        return self._times
+
+
+class FakeLapFeatures:
+    """Fixed lap features, or an error."""
+
+    def __init__(
+        self, sessions: Sequence[SessionLaps] = (), error: Exception | None = None
+    ) -> None:
+        """Return ``sessions`` or raise ``error``."""
+        self._sessions = list(sessions)
+        self._error = error
+        self.limits: list[int] = []
+
+    def sessions(self, limit: int) -> Sequence[SessionLaps]:
+        """Return the first ``limit`` sessions, or raise."""
+        if self._error:
+            raise self._error
+        self.limits.append(limit)
+        return self._sessions[:limit]
 
 
 class FakeShutdown:

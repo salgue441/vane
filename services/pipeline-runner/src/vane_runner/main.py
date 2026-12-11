@@ -21,8 +21,11 @@ from vane_config.adapters.watcher import start_watching
 from vane_config.adapters.yaml_file import YamlFileSource
 from vane_config.domain.errors import InvalidSettingsError
 from vane_config.domain.store import SettingsStore
+from vane_models.adapters.isolation_forest import IsolationForestDetector
+from vane_models.adapters.robust_zscore import RobustZScoreDetector
 from vane_runner.adapters.dbt_runner import DbtRunnerInvoker
 from vane_runner.adapters.dbt_transformer import DbtConfig, DbtTransformer
+from vane_runner.adapters.duckdb_laps import DuckDbLapFeatures
 from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 from vane_runner.adapters.event_shutdown import EventShutdown, install_stop_signals
 from vane_runner.adapters.json_health import JsonHealthStore
@@ -30,13 +33,14 @@ from vane_runner.adapters.null_dlq import NullDlqCounter
 from vane_runner.adapters.s3_dlq import Boto3ObjectReader, S3DlqCounter
 from vane_runner.adapters.system_time import SystemClock, TimestampRunIds
 from vane_runner.app.loop import RunLoop
-from vane_runner.domain.cycle import CyclePorts, run_cycle
+from vane_runner.domain.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.domain.health import AttemptStatus
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.ports.dlq import DlqCounter
 
 _EXPECTED_ERRORS = (OSError, ValueError, InvalidSettingsError)
 _CONFIG_NAME = "pipeline-runner.yaml"
+_FOREST_SEED = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +142,11 @@ def build_ports(environment: Environment, settings: RunnerSettings) -> CyclePort
         dlq=_dlq_counter(environment.s3),
         clock=clock,
         run_ids=TimestampRunIds(clock),
+        scoring=Scoring(
+            DuckDbLapFeatures(dbt.work_db),
+            RobustZScoreDetector(),
+            lambda: IsolationForestDetector(random_state=_FOREST_SEED),
+        ),
     )
 
 
@@ -158,7 +167,8 @@ def _once(environment: Environment, ports_factory: PortsFactory) -> int:
     settings = SettingsStore(
         RunnerSettings, YamlFileSource(environment.config_dir / _CONFIG_NAME)
     ).current()
-    result = run_cycle(ports_factory(environment, settings), settings.keep_snapshots)
+    ports = ports_factory(environment, settings)
+    result = run_cycle(ports, settings.keep_snapshots, settings.anomaly)
     if result.status is AttemptStatus.FAILED:
         print(f"cycle {result.run_id} failed: {result.error}", file=sys.stderr)
         return 1

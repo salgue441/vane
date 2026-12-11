@@ -71,6 +71,8 @@ def test_json_has_exactly_the_documented_shape() -> None:
         "last_success": {"run_id": "r1", "finished_at": "2026-12-10T10:00:00Z"},
         "row_counts": {"dim": 3},
         "dlq_counts": {"bad_json": 2},
+        "dlq_rate": None,
+        "lap_anomalies": None,
     }
 
 

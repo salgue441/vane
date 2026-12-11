@@ -1,5 +1,6 @@
 import io
 from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 import pyarrow as pa
@@ -120,3 +121,32 @@ def test_the_boto3_reader_reads_object_bodies() -> None:
 
     assert reader.read("dlq/a.parquet") == b"content of dlq/a.parquet"
     assert client.calls == [{"Bucket": "bronze", "Key": "dlq/a.parquet"}]
+
+
+def test_quarantine_times_are_read_from_every_file() -> None:
+    first = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
+    sink = io.BytesIO()
+    pq.write_table(pa.table({"reason": ["a", "b"], "quarantined_at": [first, None]}), sink)
+    store = MemoryObjects(
+        {"dlq/dt=a/1.parquet": sink.getvalue(), "dlq/dt=a/2.parquet": parquet(["r"])}
+    )
+    counter = S3DlqCounter(store)
+
+    assert counter.times() == [first]
+    assert counter.counts() == {"a": 1, "b": 1, "r": 1}
+
+
+def test_a_file_is_downloaded_only_once() -> None:
+    reads: list[str] = []
+
+    class Counting(MemoryObjects):
+        def read(self, key: str) -> bytes:
+            reads.append(key)
+            return super().read(key)
+
+    counter = S3DlqCounter(Counting({"dlq/1.parquet": parquet(["r"])}))
+    counter.counts()
+    counter.times()
+    counter.counts()
+
+    assert reads == ["dlq/1.parquet"]
