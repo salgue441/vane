@@ -163,4 +163,6 @@ def test_the_deprecated_arrow_lambda_is_normalised_to_the_syntax_duckdb_2_accept
     result = check("SELECT list_transform([1, 2, 3], x -> x * 2)", catalog)
 
     assert result.sql is not None
-    assert duckdb.sql(result.sql).fetchall() == [([2, 4, 6],)]
+    relation = duckdb.sql(result.sql)
+    assert relation is not None
+    assert relation.fetchall() == [([2, 4, 6],)]
