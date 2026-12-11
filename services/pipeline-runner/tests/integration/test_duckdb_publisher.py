@@ -3,9 +3,9 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 
-from vane_runner.adapters import duckdb_publisher
+from vane_runner.adapters.atomic import atomic_write_text
+from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 from vane_runner.domain.errors import PublishError
 from vane_runner.snapshots import resolve_current
 from vane_runner.testing import make_work_database
@@ -13,6 +13,7 @@ from vane_runner.testing import make_work_database
 pytestmark = pytest.mark.integration
 
 RUN = "20261210T100000Z-aaaaaa"
+WRITE_POINTER = "vane_runner.adapters.duckdb_publisher.atomic_write_text"
 
 
 class Setup:
@@ -155,7 +156,7 @@ def test_the_pointer_is_replaced_only_after_the_files_exist(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: list[tuple[bool, bool]] = []
-    real = duckdb_publisher.atomic_write_text
+    real = atomic_write_text
 
     def spy(path: Path, text: str) -> None:
         ref_db = setup.snapshots / f"gold-{text}.duckdb"
@@ -163,7 +164,7 @@ def test_the_pointer_is_replaced_only_after_the_files_exist(
         seen.append((ref_db.is_file(), ref_manifest.is_file()))
         real(path, text)
 
-    monkeypatch.setattr(duckdb_publisher, "atomic_write_text", spy)
+    monkeypatch.setattr(WRITE_POINTER, spy)
 
     setup.publisher().publish(RUN)
 
@@ -176,7 +177,7 @@ def test_a_failing_pointer_write_removes_the_new_files(
     def refuse(_path: Path, _text: str) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(duckdb_publisher, "atomic_write_text", refuse)
+    monkeypatch.setattr(WRITE_POINTER, refuse)
 
     with pytest.raises(PublishError, match="disk full"):
         setup.publisher().publish(RUN)
