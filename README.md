@@ -24,8 +24,9 @@ The agent is measured by an evaluation harness rather than by demos.
 anomaly scores and metrics.** `make up` replays Formula 1 data through
 Postgres, Debezium, Redpanda and the contract consumer into Bronze Parquet, and
 dbt turns it into a published Gold snapshot. End-to-end tests run that whole
-path, clean and with [faults injected](#failure-modes). Telemetry and the agent
-are not built yet. See the [roadmap](#status).
+path, clean and with [faults injected](#failure-modes). The analytics agent
+[answers questions](#asking-questions) about that snapshot with a local model.
+Telemetry and the eval harness are not built yet. See the [roadmap](#status).
 
 ## Why it is interesting
 
@@ -81,7 +82,7 @@ read-only).
 | 0 Foundation | Workspace, tooling, CI, `vane-config`, `vane-contracts` | Done |
 | 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | Done |
 | 2 Contracts, ops and telemetry | Strict contracts, DLQ and replay, chaos modes, anomaly detectors, health scores, metrics (done); OpenF1 telemetry (planned) | In progress |
-| 3 Agent | Model layer, graph, SQL guard, sandbox, reflection, clarification, API and CLI | Planned |
+| 3 Agent | Model layer, graph, SQL guard, sandbox, reflection, clarification, API and CLI | Done |
 | 4 Eval and polish | Golden dataset, harness, multi-model benchmark, demos | Planned |
 
 ## Stack
@@ -99,9 +100,7 @@ read-only).
 | Tests | `pytest`, `testcontainers`, `hypothesis` |
 | Observability | Prometheus, Grafana, `structlog` |
 
-The data pipeline uses everything down to the warehouse row, plus
-scikit-learn, the test tools, Prometheus and Grafana. The agent, retrieval and
-`structlog` entries arrive with their phases.
+Everything above is in use except `structlog`, which is still to come.
 
 ## Quickstart
 
@@ -332,6 +331,53 @@ snapshot age), and Grafana opens on a provisioned dashboard.
 A source database created before the constraints were relaxed keeps them;
 run `make nuke` once before injecting faults.
 
+## Asking questions
+
+The agent needs [Ollama](https://ollama.com) on the host with the two models
+named in `config/analytics-agent.yaml`, listening where a container can reach it
+(`OLLAMA_HOST=0.0.0.0`):
+
+```sh
+ollama pull qwen2.5-coder:7b
+ollama pull nomic-embed-text
+make agent FIXTURE=1          # the stack plus the agent
+make ask Q="Who won the Grand Prix, and for which team?"
+```
+
+A real run against the fixture weekend:
+
+```text
+1 row.
+
+| driver_name | team_name |
+|---|---|
+| Max Verstappen | Red Bull |
+
+SQL:
+SELECT dim_drivers.full_name AS driver_name, dim_teams.team_name FROM mart_race_results JOIN dim_drivers ON mart_race_results.driver_id = dim_drivers.driver_id JOIN dim_teams ON mart_race_results.team_id = dim_teams.team_id WHERE is_win = TRUE ORDER BY race_date DESC LIMIT 1
+
+route: answer, attempts: 2, snapshot: 20261211T052459212683Z-5b704b
+```
+
+The first query named a column that table does not have; the engine's error went
+back to the model, which fixed it. A small local model gets some questions
+wrong, so read the SQL that comes with every answer. An ambiguous question
+("Who was fastest?") is asked back, and questions outside the data or attempts
+to change the agent's instructions are refused without running anything.
+
+Generated SQL is parsed and checked (one read-only `SELECT` over the published
+tables), then run in a separate process with a memory cap and a deadline,
+against a DuckDB file mounted read-only with external access disabled.
+
+The API listens on `127.0.0.1` and has no user accounts. It accepts only local
+`Host` names and JSON bodies, and requires the bearer token `VANE_AGENT_TOKEN`
+when one is set (Compose requires it), so a web page cannot drive it. Do not
+expose it to a network.
+
+Settings, the model choice and the glossary (`config/glossary.yaml`) are
+reloaded without a restart. `uv run vane-agent train` reports precision and
+recall of the two question classifiers.
+
 ## Repository layout
 
 ```text
@@ -339,12 +385,13 @@ vane/
 ├── packages/
 │   ├── vane-config/       # settings snapshots and hot reload
 │   ├── vane-contracts/    # versioned event contracts
-│   └── vane-models/       # model ports, adapters and registry
+│   ├── vane-models/       # model ports, adapters and registry
+│   └── vane-snapshots/    # how readers find the published snapshot
 ├── services/
 │   ├── replayer/          # replays Jolpica data into Postgres
 │   ├── contract-consumer/ # validates CDC events, writes Bronze Parquet
 │   ├── pipeline-runner/   # dbt build and snapshot publish
-│   └── analytics-agent/   # (planned)
+│   └── analytics-agent/   # guarded Text-to-SQL over the snapshot
 ├── config/                # per-service YAML settings, hot reloaded
 ├── warehouse/             # dbt project: Silver and Gold models and their tests
 ├── evals/                 # eval harness and golden dataset (planned)
