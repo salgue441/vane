@@ -216,11 +216,14 @@ def _parameters(scope: exp.Expr) -> Iterator[str]:
 
 
 def _works_on_unbounded(tree: exp.Expr, estimate: "_Estimate") -> bool:
-    """Whether a call other than a collecting aggregate may be handed an unbounded value."""
+    """Whether a call, a subscript or a field access may work on an unbounded value.
+
+    Collecting aggregates are exempt: the memory limit sees them being built.
+    """
     return any(
-        estimate.width(call) == UNBOUNDED
-        for call in tree.find_all(exp.Func)
-        if not (isinstance(call, _COLLECTING) or _is_collecting(call))
+        estimate.width(node) == UNBOUNDED
+        for node in tree.find_all(exp.Func, exp.Bracket, exp.Dot)
+        if not (isinstance(node, _COLLECTING) or _is_collecting(node))
     )
 
 
@@ -357,10 +360,13 @@ class _Estimate:
         return _product(self.width(node.this), max(1, self.width(node.args.get("replacement"))))
 
     def extract(self, node: exp.Expr) -> float:
-        """Return the width of a match, once per group name when groups are named."""
-        names = node.args.get("group")
-        copies = len(names.expressions) if isinstance(names, exp.Array) else 1
-        return _product(self.width(node.this), copies)
+        """Return the width of a match, once per group name, each a struct entry.
+
+        Group names may only be a literal list of string literals; any other
+        list of names has a length the statement does not show.
+        """
+        copies = _group_count(node.args.get("group"))
+        return _product(self.width(node.this) + ENTRY_WIDTH, copies)
 
     def split(self, node: exp.Expr) -> float:
         return _product(_SPLIT_GROWTH, self.width(node.this))
@@ -407,6 +413,19 @@ _GROWTH_MEASURES: dict[type[exp.Expr], _Measure] = {
     exp.Split: _Estimate.split,
     exp.TimeToStr: _Estimate.strftime,
 }
+
+
+def _group_count(group: exp.Expr | None) -> float:
+    """Return how many values ``regexp_extract`` returns for its group argument."""
+    if group is None or _integer(group) != UNBOUNDED:
+        return 1
+    if isinstance(group, exp.Array) and all(_is_text(name) for name in group.expressions):
+        return max(1, len(group.expressions))
+    return UNBOUNDED
+
+
+def _is_text(node: exp.Expr) -> bool:
+    return isinstance(node, exp.Literal) and node.is_string
 
 
 def _is_collecting(node: exp.Expr) -> bool:
