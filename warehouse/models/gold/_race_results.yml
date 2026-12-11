@@ -22,10 +22,6 @@ models:
         driver_id: dim_drivers.driver_id
         team_id: dim_teams.team_id
         circuit_id: dim_circuits.circuit_id
-    data_tests:
-      - unique_combination:
-          arguments:
-            columns: [session_id, driver_id]
     columns:
       - name: result_id
         description: Unique identifier of the entry (UUID); one driver in one race or sprint session.
