@@ -111,7 +111,7 @@ skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "\\.\\.\\.$"]
 
 [tool.importlinter]
-root_packages = ["vane_config", "vane_contracts", "vane_replayer", "vane_consumer", "vane_runner", "vane_models"]
+root_packages = ["vane_config", "vane_contracts", "vane_replayer", "vane_consumer", "vane_runner", "vane_models", "vane_snapshots"]
 
 [[tool.importlinter.contracts]]
 name = "vane_config: domain and ports never import adapters"
