@@ -15,6 +15,7 @@ from pathlib import Path
 import boto3
 from botocore.config import Config
 
+from vane_config.adapters.process import heartbeat_from, polling_from
 from vane_config.adapters.signals import install_sighup
 from vane_config.adapters.watcher import start_watching
 from vane_config.adapters.yaml_file import YamlFileSource
@@ -57,6 +58,8 @@ class Environment:
     dbt_project_dir: Path
     dbt_profiles_dir: Path
     s3: S3Config | None
+    poll: bool
+    beat: Callable[[], None]
 
 
 type PortsFactory = Callable[[Environment, RunnerSettings], CyclePorts]
@@ -69,7 +72,9 @@ def environment_from(env: Mapping[str, str]) -> Environment:
     (``config``), ``VANE_DBT_PROJECT_DIR`` (``warehouse``),
     ``VANE_DBT_PROFILES_DIR`` (the project directory) and, to count dead
     letters, ``VANE_S3_ENDPOINT`` with ``VANE_S3_ACCESS_KEY``,
-    ``VANE_S3_SECRET_KEY`` and ``VANE_S3_BUCKET`` (``bronze``).
+    ``VANE_S3_SECRET_KEY`` and ``VANE_S3_BUCKET`` (``bronze``). Also
+    ``VANE_CONFIG_POLL`` (poll the settings file) and ``VANE_HEARTBEAT_FILE``
+    (touched around every cycle, for container healthchecks).
     """
     project = Path(env.get("VANE_DBT_PROJECT_DIR", "warehouse"))
     endpoint = env.get("VANE_S3_ENDPOINT")
@@ -86,6 +91,8 @@ def environment_from(env: Mapping[str, str]) -> Environment:
         )
         if endpoint
         else None,
+        poll=polling_from(env),
+        beat=heartbeat_from(env),
     )
 
 
@@ -138,7 +145,7 @@ def build_ports(environment: Environment, settings: RunnerSettings) -> CyclePort
 def _watched_settings(environment: Environment) -> Iterator[SettingsStore[RunnerSettings]]:
     config_path = environment.config_dir / _CONFIG_NAME
     store = SettingsStore(RunnerSettings, YamlFileSource(config_path))
-    watcher = start_watching(store, config_path)
+    watcher = start_watching(store, config_path, poll=environment.poll)
     restore_sighup = install_sighup(store)
     try:
         yield store
@@ -165,7 +172,7 @@ def _run(environment: Environment, ports_factory: PortsFactory) -> int:
         shutdown = EventShutdown()
         restore_signals = install_stop_signals(shutdown)
         try:
-            cycles = RunLoop(ports, store.current, SystemClock(), shutdown).run()
+            cycles = RunLoop(ports, store.current, SystemClock(), shutdown, environment.beat).run()
         finally:
             restore_signals()
     print(f"stopped after {cycles} cycles")

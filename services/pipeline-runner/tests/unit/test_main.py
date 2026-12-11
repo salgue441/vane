@@ -29,6 +29,19 @@ def test_environment_defaults() -> None:
     assert environment.s3 is None
 
 
+def test_environment_reads_polling_and_the_heartbeat_file(tmp_path: Path) -> None:
+    assert cli.environment_from({}).poll is False
+
+    beat_file = tmp_path / "hb"
+    environment = cli.environment_from(
+        {"VANE_CONFIG_POLL": "1", "VANE_HEARTBEAT_FILE": str(beat_file)}
+    )
+
+    assert environment.poll is True
+    environment.beat()
+    assert beat_file.is_file()
+
+
 def test_environment_reads_the_documented_variables() -> None:
     environment = cli.environment_from(
         {

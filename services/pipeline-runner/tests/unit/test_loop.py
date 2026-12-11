@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pytest
@@ -44,6 +45,7 @@ def rig(
     keep: int = 5,
     stop_after_waits: int | None = None,
     cycle_seconds: float = 0,
+    beat: Callable[[], None] = lambda: None,
 ) -> Rig:
     clock = FakeClock()
     shutdown = FakeShutdown(clock, stop_after_waits=stop_after_waits)
@@ -60,7 +62,7 @@ def rig(
         publisher,
         health,
         settings,
-        RunLoop(ports, settings.current, clock, shutdown),
+        RunLoop(ports, settings.current, clock, shutdown, beat),
     )
 
 
@@ -175,3 +177,13 @@ def test_a_failure_to_record_health_is_logged_and_the_loop_continues(
 
     assert r.loop.run() == 2
     assert "cycle could not be recorded" in caplog.text
+
+
+def test_the_loop_beats_before_and_after_every_cycle() -> None:
+    events: list[str] = []
+    r = rig(stop_after_waits=2, beat=lambda: events.append("beat"))
+    r.transformer.on_build = lambda: events.append("build")
+
+    r.loop.run()
+
+    assert events == ["beat", "build", "beat", "beat", "build", "beat"]

@@ -20,6 +20,7 @@ class RunLoop:
         settings: Callable[[], RunnerSettings],
         clock: Clock,
         shutdown: Shutdown,
+        beat: Callable[[], None] = lambda: None,
     ) -> None:
         """Create the loop.
 
@@ -29,12 +30,14 @@ class RunLoop:
                 cycle, so a reload takes effect on the next cycle.
             clock: Measures how long a cycle took.
             shutdown: Tells the loop when to stop and doubles as its sleep.
+            beat: Called before and after every cycle to signal liveness.
 
         """
         self._ports = ports
         self._settings = settings
         self._clock = clock
         self._shutdown = shutdown
+        self._beat = beat
 
     def run(self) -> int:
         """Run cycles until a stop is requested.
@@ -51,7 +54,9 @@ class RunLoop:
         while not self._shutdown.requested:
             settings = self._settings()
             started = self._clock.monotonic()
+            self._beat()
             self._cycle(settings.keep_snapshots)
+            self._beat()
             cycles += 1
             self._wait(settings.interval_seconds - (self._clock.monotonic() - started))
         return cycles
