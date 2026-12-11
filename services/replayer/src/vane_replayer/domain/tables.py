@@ -22,6 +22,9 @@ class Table(StrEnum):
     PIT_STOPS = "pit_stops"
     REFERENCE_DRIVER_STANDINGS = "reference_driver_standings"
     REFERENCE_TEAM_STANDINGS = "reference_team_standings"
+    STINTS = "stints"
+    RACE_CONTROL_MESSAGES = "race_control_messages"
+    WEATHER_SAMPLES = "weather_samples"
 
 
 _KEY = ("id", "source_ref")
@@ -100,6 +103,39 @@ TABLE_COLUMNS: Mapping[Table, tuple[str, ...]] = {
         "points",
         "position",
         "wins",
+    ),
+    Table.STINTS: (
+        *_KEY,
+        "session_entry_id",
+        "stint_number",
+        "compound",
+        "lap_start",
+        "lap_end",
+        "tyre_age_at_start",
+    ),
+    Table.RACE_CONTROL_MESSAGES: (
+        *_KEY,
+        "session_id",
+        "recorded_at",
+        "category",
+        "message",
+        "flag",
+        "scope",
+        "sector",
+        "driver_number",
+        "lap_number",
+    ),
+    Table.WEATHER_SAMPLES: (
+        *_KEY,
+        "session_id",
+        "recorded_at",
+        "air_temperature_c",
+        "track_temperature_c",
+        "humidity_pct",
+        "pressure_mbar",
+        "rainfall",
+        "wind_direction_deg",
+        "wind_speed_mps",
     ),
 }
 

@@ -1,0 +1,5 @@
+[
+  {"session_key": 999000, "session_type": "Race", "session_name": "Sprint", "year": 2024, "date_start": "2024-04-20T03:00:00+00:00", "is_cancelled": false},
+  {"session_key": 999001, "session_type": "Race", "session_name": "Race", "year": 2024, "date_start": "2024-04-21T07:00:00+00:00", "is_cancelled": false},
+  {"session_key": 999002, "session_type": "Race", "session_name": "Race", "year": 2024, "date_start": "2024-05-05T20:00:00+00:00", "is_cancelled": false}
+]

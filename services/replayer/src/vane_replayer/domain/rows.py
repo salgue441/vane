@@ -216,6 +216,57 @@ class TeamStandingRow:
     wins: int
 
 
+@dataclass(frozen=True, slots=True)
+class StintRow:
+    """A row of ``f1.stints``. The compound is the source's own word."""
+
+    table: ClassVar[Table] = Table.STINTS
+    id: UUID
+    source_ref: str
+    session_entry_id: UUID
+    stint_number: int
+    compound: str | None
+    lap_start: int
+    lap_end: int | None
+    tyre_age_at_start: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class RaceControlRow:
+    """A row of ``f1.race_control_messages``."""
+
+    table: ClassVar[Table] = Table.RACE_CONTROL_MESSAGES
+    id: UUID
+    source_ref: str
+    session_id: UUID
+    recorded_at: datetime
+    category: str
+    message: str
+    flag: str | None
+    scope: str | None
+    sector: int | None
+    driver_number: int | None
+    lap_number: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class WeatherRow:
+    """A row of ``f1.weather_samples``."""
+
+    table: ClassVar[Table] = Table.WEATHER_SAMPLES
+    id: UUID
+    source_ref: str
+    session_id: UUID
+    recorded_at: datetime
+    air_temperature_c: Decimal | None
+    track_temperature_c: Decimal | None
+    humidity_pct: Decimal | None
+    pressure_mbar: Decimal | None
+    rainfall: bool
+    wind_direction_deg: int | None
+    wind_speed_mps: Decimal | None
+
+
 type Row = (
     CircuitRow
     | DriverRow
@@ -228,6 +279,9 @@ type Row = (
     | PitStopRow
     | DriverStandingRow
     | TeamStandingRow
+    | StintRow
+    | RaceControlRow
+    | WeatherRow
 )
 
 ROW_TYPES: dict[Table, type[Row]] = {
@@ -242,4 +296,7 @@ ROW_TYPES: dict[Table, type[Row]] = {
     Table.PIT_STOPS: PitStopRow,
     Table.REFERENCE_DRIVER_STANDINGS: DriverStandingRow,
     Table.REFERENCE_TEAM_STANDINGS: TeamStandingRow,
+    Table.STINTS: StintRow,
+    Table.RACE_CONTROL_MESSAGES: RaceControlRow,
+    Table.WEATHER_SAMPLES: WeatherRow,
 }

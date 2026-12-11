@@ -1,9 +1,11 @@
 """Builders and test doubles for code that depends on the replayer's ports."""
 
+import json
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, cast
 from uuid import UUID
 
@@ -21,6 +23,17 @@ from vane_replayer.domain.rows import (
     SessionType,
 )
 from vane_replayer.domain.tables import Table
+
+_FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
+WEEKEND_FIXTURE = _FIXTURES / "weekend"
+SYNTHETIC_OPENF1 = _FIXTURES / "openf1_synthetic"
+"""Hand-written data in the shape of OpenF1's, aimed at the weekend fixture's race."""
+
+
+def synthetic_records(name: str) -> list[dict[str, object]]:
+    """Read one file of the synthetic OpenF1 fixture."""
+    records: list[dict[str, object]] = json.loads((SYNTHETIC_OPENF1 / f"{name}.json").read_text())
+    return records
 
 
 def make_session(

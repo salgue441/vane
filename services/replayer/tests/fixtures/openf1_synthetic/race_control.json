@@ -1,0 +1,7 @@
+[
+  {"meeting_key": 999, "session_key": 999001, "date": "2024-04-21T06:53:00+00:00", "lap_number": 1, "category": "Flag", "message": "GREEN LIGHT - PIT EXIT OPEN", "flag": "GREEN", "scope": "Track", "sector": null, "driver_number": null, "qualifying_phase": null},
+  {"meeting_key": 999, "session_key": 999001, "date": "2024-04-21T07:03:00+00:00", "lap_number": 1, "category": "SessionStatus", "message": "SESSION STARTED", "flag": null, "scope": null, "sector": null, "driver_number": null, "qualifying_phase": null},
+  {"meeting_key": 999, "session_key": 999001, "date": "2024-04-21T07:06:50+00:00", "lap_number": 3, "category": "SafetyCar", "message": "SAFETY CAR DEPLOYED", "flag": null, "scope": null, "sector": null, "driver_number": null, "qualifying_phase": null},
+  {"meeting_key": 999, "session_key": 999001, "date": "2024-04-21T07:09:10+00:00", "lap_number": 4, "category": "SafetyCar", "message": "SAFETY CAR IN THIS LAP", "flag": null, "scope": null, "sector": null, "driver_number": null, "qualifying_phase": null},
+  {"meeting_key": 999, "session_key": 999001, "date": "2024-04-21T07:11:20+00:00", "lap_number": 5, "category": "Flag", "message": "CHEQUERED FLAG", "flag": "CHEQUERED", "scope": "Track", "sector": null, "driver_number": null, "qualifying_phase": null}
+]

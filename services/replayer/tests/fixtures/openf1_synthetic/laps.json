@@ -1,0 +1,12 @@
+[
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 1, "lap_number": 1, "date_start": "2024-04-21T07:03:00+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 1, "lap_number": 2, "date_start": "2024-04-21T07:04:40+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 1, "lap_number": 3, "date_start": "2024-04-21T07:06:20+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 1, "lap_number": 4, "date_start": "2024-04-21T07:08:00+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 1, "lap_number": 5, "date_start": "2024-04-21T07:09:40+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 4, "lap_number": 1, "date_start": "2024-04-21T07:03:01+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 4, "lap_number": 2, "date_start": "2024-04-21T07:04:41+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 4, "lap_number": 3, "date_start": "2024-04-21T07:06:21+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 4, "lap_number": 4, "date_start": "2024-04-21T07:08:01+00:00", "lap_duration": 100.0},
+  {"meeting_key": 999, "session_key": 999001, "driver_number": 4, "lap_number": 5, "date_start": "2024-04-21T07:09:41+00:00", "lap_duration": 100.0}
+]
