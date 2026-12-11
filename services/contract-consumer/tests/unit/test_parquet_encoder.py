@@ -7,12 +7,12 @@ from uuid import UUID
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from vane_contracts.catalog import default_registry
-from vane_contracts.domain.result import Valid
 
 from vane_consumer.adapters.parquet import ParquetEncoder
 from vane_consumer.domain.bronze import BronzeBatch, BronzeRow
 from vane_consumer.domain.envelope import Op
+from vane_contracts.catalog import default_registry
+from vane_contracts.domain.result import Valid
 
 INGESTED = datetime(2026, 12, 10, 23, 59, 1, 123456, tzinfo=UTC)
 ENTRY = {
