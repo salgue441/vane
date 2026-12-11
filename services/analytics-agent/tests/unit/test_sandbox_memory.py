@@ -134,6 +134,9 @@ COVERED = {
         "SELECT count(*) FROM (SELECT lpad(i::VARCHAR, 1000, 'x') AS v FROM range(40000) t(i)"
         " ORDER BY v)"
     ),
+    "a fixed-size array in every row": (
+        "SELECT count(x) FROM (SELECT NULL::INTEGER[100000] AS x FROM range(10000))"
+    ),
     "distinct wide rows": (
         "SELECT count(*) FROM (SELECT DISTINCT lpad(i::VARCHAR, 1000, 'x') FROM range(40000) t(i))"
     ),

@@ -200,3 +200,20 @@ def test_an_empty_times_an_unbounded_width_does_not_hide_the_rest(
 ) -> None:
     """Zero times infinity is ``nan`` in floating point, and ``nan > limit`` is false."""
     assert run(sql, catalog) == FORBIDDEN
+
+
+HUGE = "1" + "0" * 400
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT repeat('x', HUGE)".replace("HUGE", HUGE),
+        "SELECT lpad(code, HUGE, ' ') FROM dim_drivers".replace("HUGE", HUGE),
+    ],
+)
+def test_a_width_too_big_for_a_float_is_refused_not_raised(sql: str, catalog: Catalog) -> None:
+    assert run(sql, catalog) == FORBIDDEN
+    assert guard(sql, catalog, default_limit=10, max_limit=10, max_nodes=2000).verdict is (
+        Verdict.REJECTED
+    )
