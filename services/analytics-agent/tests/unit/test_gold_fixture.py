@@ -20,7 +20,7 @@ def test_every_manifest_model_is_a_table_with_rows_in_main(tmp_path: Path) -> No
 
     with duckdb.connect(str(ref.database_path), read_only=True) as connection:
         for name in GOLD_TABLES:
-            row = connection.execute(f'SELECT count(*) FROM main."{name}"').fetchone()  # noqa: S608
+            row = connection.execute(f'SELECT count(*) FROM main."{name}"').fetchone()  # noqa: S608 - the names are the fixture's own constants
             assert row is not None
             assert row[0] > 0, name
 
