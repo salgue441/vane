@@ -78,7 +78,7 @@ def test_json_of_a_first_failure_has_a_null_last_success() -> None:
     document = health_to_json(next_health(None, failed("r1", T1), None, {}))
 
     assert document["last_success"] is None
-    assert document["last_attempt"]["status"] == "failed"  # type: ignore[index]  # JSON value
+    assert document["last_attempt"]["status"] == "failed"
 
 
 def test_json_round_trips() -> None:
