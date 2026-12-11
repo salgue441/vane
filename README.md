@@ -20,11 +20,10 @@ streams the changes through CDC into a governed lakehouse with versioned data
 contracts, and answers questions about it through a guarded Text-to-SQL agent.
 The agent is measured by an evaluation harness rather than by demos.
 
-**Status: Phase 1 (data spine), in progress.** The workspace, CI, the Compose
-infrastructure, the event contracts, the replayer, the contract consumer and
-the pipeline runner exist and have tests. The dbt warehouse and the end-to-end
-run through to a published snapshot are not done yet, and the agent is still
-design only. See the [roadmap](#status).
+**Status: Phase 1 (data spine) is complete.** `make up` replays Formula 1 data
+through Postgres, Debezium, Redpanda and the contract consumer into Bronze
+Parquet, and dbt turns it into a published Gold snapshot. An end-to-end test
+runs that whole path. The agent is not usable yet. See the [roadmap](#status).
 
 ## Why it is interesting
 
@@ -33,7 +32,7 @@ design only. See the [roadmap](#status).
   snapshots, never a half-built one, and a health file records every attempt.
 - **Contracts and a dead-letter queue.** Events are validated against versioned
   contracts. Invalid ones go to a DLQ with a reason instead of blocking the
-  stream, and can be replayed once the cause is fixed.
+  stream. Replaying them is planned for Phase 2.
 - **Classical models before language models.** Retrieval uses BM25 and anomaly
   detection uses scikit-learn. A language model is used only where it earns it.
 - **Provider-agnostic model ports.** The agent depends on a model port, with
@@ -78,7 +77,7 @@ read-only).
 | Phase | Scope | Status |
 |---|---|---|
 | 0 Foundation | Workspace, tooling, CI, `vane-config`, `vane-contracts` | Done |
-| 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | In progress: infrastructure, contracts, consumer, replayer and runner done; warehouse and end-to-end test pending |
+| 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | Done |
 | 2 Contracts, ops and telemetry | Strict contracts, DLQ and replay, chaos modes, OpenF1 telemetry, anomaly detectors, health scores | Planned |
 | 3 Agent | Model layer, graph, SQL guard, sandbox, reflection, clarification, API and CLI | Planned |
 | 4 Eval and polish | Golden dataset, harness, multi-model benchmark, demos | Planned |
@@ -98,58 +97,75 @@ read-only).
 | Tests | `pytest`, `testcontainers`, `hypothesis` |
 | Observability | Prometheus, Grafana, `structlog` |
 
-The pieces in use today are the Python tooling, Pydantic, `watchfiles`,
-PostgreSQL, Debezium Server, Redpanda, SeaweedFS, PyArrow and the dbt and
-DuckDB runner. The agent, retrieval and observability rows arrive with their
-phases.
+The data pipeline uses everything down to the warehouse row, plus the test
+tools. The agent, retrieval and observability rows arrive with their phases.
 
 ## Quickstart
 
 Prerequisites: [uv](https://docs.astral.sh/uv/), `make` and, to run the
-stack, Docker with the Compose plugin. uv installs Python 3.13 on demand.
+stack, Docker with the Compose plugin. uv installs Python 3.13 on demand. The
+containers are limited to about 5.5 GB of memory in total.
 
 ```sh
 git clone https://github.com/salgue441/vane.git
 cd vane
 make install   # sync all workspace packages and dev tools
-make check     # lint, typecheck, arch, test: what CI runs
+make check     # lint, typecheck, arch, test
 ```
 
-Run the stack (the first `make up` creates `.env` from `.env.example`):
+The fastest way to see the pipeline work is the one-weekend fixture committed
+with the replayer, which needs no download:
 
 ```sh
-make data              # download the Jolpica CSV dump into data/ (once)
-make up                # build images, start the stack, wait until healthy
+make up FIXTURE=1      # build images, start the stack, wait until healthy
 make replay-status     # replay progress, row counts, current snapshot
 make down              # stop, keeping data; `make nuke` also deletes volumes
 ```
 
-To try it without the download, replay the one-weekend fixture committed with
-the replayer instead:
+To replay the full history:
 
 ```sh
-make up FIXTURE=1
+make data              # download the Jolpica CSV dump into data/ (once)
+make up                # backfill past seasons, then replay the live season
 ```
 
-`make up` refuses to start when `data/` has no dump and `FIXTURE` is not set.
+To keep the dump somewhere else, download it with
+`VANE_DATA_DIR=/path/to/data make data` and start with
+`make up DATA_DIR=/path/to/data`. `make up` refuses to start when there is no
+dump and `FIXTURE` is not set. Run `make nuke` before switching between the
+fixture and the full dump, because the replay resumes from where it stopped.
+
+The runner publishes a Gold snapshot to `var/snapshots/` every minute:
+`CURRENT` names the latest one (`gold-<run_id>.duckdb`) and `health.json`
+records the outcome of the last attempt and the dead-letter counts. A snapshot
+taken while the backfill is still running holds only the data landed so far.
+
 If the Compose network's default subnet (`VANE_SUBNET`, `10.213.0.0/24`) is
-taken on your host, set another in `.env`. The pipeline-runner container needs
-the dbt project, so `make up` includes it only once `warehouse/` exists.
+taken on your host, set another in `.env` (the first `make up` creates it from
+`.env.example`).
+
+`make e2e` runs the end-to-end smoke test: it builds the images, starts an
+isolated copy of the stack on the fixture, waits for a published snapshot and
+checks the race winner against the fixture files. It takes a few minutes and
+removes its containers and volumes afterwards.
 
 | Target | What it does |
 |---|---|
 | `make install` | Install all workspace packages and dev tools |
 | `make format` | Format and auto-fix |
-| `make lint` | Lint and check formatting |
+| `make lint` | Lint and check formatting, SQL included |
 | `make typecheck` | Static type check (strict) |
 | `make arch` | Enforce layer dependency rules |
-| `make test` | Run all tests with the coverage gate |
+| `make test` | Run all tests except end-to-end, with the coverage gate |
 | `make test-unit` | Run fast tests only |
-| `make check` | Everything CI runs |
+| `make check` | Lint, typecheck, arch and test |
+| `make e2e` | Run the end-to-end smoke test |
+| `make data` | Download the Jolpica CSV dump |
 | `make build` | Build the service images |
 | `make up` / `make down` | Start the stack and wait for health / stop it |
 | `make replay-status` | Show replay progress and the current snapshot |
 | `make nuke` | Stop the stack and delete its volumes |
+| `make dbt-build` | Build and test the warehouse outside the runner |
 | `make clean` | Remove caches and build output |
 
 ## Hot-reloadable settings
@@ -204,16 +220,17 @@ vane/
 ├── packages/
 │   ├── vane-config/       # settings snapshots and hot reload
 │   ├── vane-contracts/    # versioned event contracts
-│   └── vane-models/       # model ports and adapters (planned)
+│   └── vane-models/       # model ports, adapters and registry
 ├── services/
 │   ├── replayer/          # replays Jolpica data into Postgres
 │   ├── contract-consumer/ # validates CDC events, writes Bronze Parquet
 │   ├── pipeline-runner/   # dbt build and snapshot publish
 │   └── analytics-agent/   # (planned)
 ├── config/                # per-service YAML settings, hot reloaded
-├── warehouse/             # dbt project (in progress, not yet merged)
+├── warehouse/             # dbt project: Silver and Gold models and their tests
 ├── evals/                 # eval harness and golden dataset (planned)
 ├── infra/                 # Compose, Dockerfile, Postgres and Debezium setup
+├── tests/                 # integration and end-to-end tests of the stack
 ├── .github/               # CI and release workflows
 ├── Makefile
 └── pyproject.toml         # uv workspace root
