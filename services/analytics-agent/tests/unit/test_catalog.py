@@ -124,7 +124,7 @@ def test_membership_is_case_insensitive_and_ascii_only() -> None:
     assert catalog.has_table("DIM_Drivers")
     assert catalog.table("Dim_Drivers").name == "dim_drivers"
     assert not catalog.has_table("dim_drivers ")
-    assert not catalog.has_table("dim_drivers")  # Cyrillic er in place of the r
+    assert not catalog.has_table("dim_d\u0440ivers")  # a Cyrillic letter in place of the r
     assert not catalog.has_table("")
     with pytest.raises(KeyError):
         catalog.table("nope")
