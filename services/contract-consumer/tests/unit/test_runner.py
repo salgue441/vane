@@ -2,10 +2,9 @@ import threading
 from collections.abc import Callable
 
 import pytest
+
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
-from vane_contracts.catalog import default_registry
-
 from vane_consumer.app.ingest import IngestDeps, IngestService
 from vane_consumer.app.runner import run
 from vane_consumer.domain.messages import TopicPartition
@@ -21,6 +20,7 @@ from vane_consumer.testing import (
     envelope,
     message,
 )
+from vane_contracts.catalog import default_registry
 
 P0 = TopicPartition(CIRCUITS, 0)
 
@@ -30,9 +30,16 @@ def make(count: int, **settings: object) -> tuple[IngestService, FakeSource, Fak
     bronze = FakeBronzeSink()
     registry = default_registry()
     deps = IngestDeps(
-        source, bronze, FakeDeadLetterSink(), FakeClock(), registry, Normaliser.from_registry(registry)
+        source,
+        bronze,
+        FakeDeadLetterSink(),
+        FakeClock(),
+        registry,
+        Normaliser.from_registry(registry),
     )
-    store = SettingsStore(ConsumerSettings, StubSource({"max_rows": 100, "max_seconds": 60, **settings}))
+    store = SettingsStore(
+        ConsumerSettings, StubSource({"max_rows": 100, "max_seconds": 60, **settings})
+    )
     return IngestService(deps, store), source, bronze
 
 
