@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -55,10 +56,7 @@ def test_a_green_build_is_published_pruned_and_recorded() -> None:
     assert result.status is AttemptStatus.SUCCESS
     assert r.publisher.published == [result.run_id]
     assert r.publisher.pruned == [4]
-    assert (
-        result.snapshot
-        == r.publisher.publish(result.run_id).parent / f"gold-{result.run_id}.duckdb"
-    )
+    assert result.snapshot == Path("snapshots") / f"gold-{result.run_id}.duckdb"
     health = r.health.writes[-1]
     assert health.last_attempt == Attempt(
         result.run_id, AttemptStatus.SUCCESS, result.finished_at, None
