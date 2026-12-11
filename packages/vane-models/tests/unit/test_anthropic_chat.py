@@ -1,3 +1,5 @@
+import json
+
 import anthropic
 import httpx2
 import pytest
@@ -81,7 +83,7 @@ def test_json_schema_uses_structured_outputs() -> None:
     client = FakeAnthropicClient()
     result = AnthropicChatModel("test-model", client=client).complete(_request(json_schema=SCHEMA))
     assert client.calls[0]["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}
-    assert result.text == '{"answer": "ok"}'
+    assert json.loads(result.text) == {"answer": "x"}
 
 
 def test_schema_violation_is_a_model_output_error() -> None:

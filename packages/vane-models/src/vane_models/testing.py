@@ -1,8 +1,12 @@
 """Test doubles for code that depends on vane-models ports."""
 
+import json
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from typing import Literal
+
+import httpx
 
 from vane_models.domain.chat import ChatRequest, ChatResult, FinishReason, Usage
 
@@ -115,15 +119,16 @@ class _FakeMessages:
 class FakeAnthropicClient:
     """Stands in for ``anthropic.Anthropic``: records ``messages.create`` calls.
 
-    It replies with ``text``, or with ``structured_text`` when an output
-    format was requested. Set ``error`` to make every call raise.
+    It replies with ``text``. When an output format was requested it replies
+    with ``structured_text``, or with a sample instance of the requested schema
+    when that is not set. Set ``error`` to make every call raise.
     """
 
     def __init__(
         self,
         text: str = "ok",
         *,
-        structured_text: str = '{"answer": "ok"}',
+        structured_text: str | None = None,
         error: Exception | None = None,
     ) -> None:
         """Create the fake client."""
@@ -136,7 +141,108 @@ class FakeAnthropicClient:
 
     def reply(self, kwargs: dict[str, object]) -> FakeAnthropicMessage:
         """Build the reply for one call."""
-        text = self.structured_text if "output_config" in kwargs else self.text
+        text = self._structured(kwargs) if "output_config" in kwargs else self.text
         return FakeAnthropicMessage(
             [FakeTextBlock(text)], FakeUsage(5, 3), stop_reason=self.stop_reason
         )
+
+    def _structured(self, kwargs: dict[str, object]) -> str:
+        if self.structured_text is not None:
+            return self.structured_text
+        config = kwargs["output_config"]
+        schema = config["format"]["schema"]  # type: ignore[index,call-overload]
+        return json.dumps(sample_instance(schema))
+
+
+def sample_instance(schema: Mapping[str, object]) -> object:
+    """Build a small value that satisfies the common subset of JSON Schema.
+
+    Understands ``type``, ``enum``, ``properties`` and ``items``; anything else
+    yields a string.
+    """
+    if "enum" in schema:
+        return schema["enum"][0]  # type: ignore[index]
+    kind = schema.get("type")
+    if kind == "object":
+        properties = schema.get("properties", {})
+        return {name: sample_instance(sub) for name, sub in properties.items()}  # type: ignore[attr-defined]
+    if kind == "array":
+        return [sample_instance(schema.get("items", {}))]  # type: ignore[arg-type]
+    return _SCALARS.get(str(kind), "x")
+
+
+_SCALARS: dict[str, object] = {"integer": 1, "number": 1.0, "boolean": True, "null": None}
+
+type FakeMode = Literal["ok", "reject", "down"]
+
+
+def _hash_vector(text: str) -> list[float]:
+    from vane_models.domain.hashing import hash_embedding
+
+    return list(hash_embedding(text, 16))
+
+
+def _transport(
+    mode: FakeMode, routes: dict[str, Callable[[dict[str, object]], httpx.Response]], reject: int
+) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if mode == "down":
+            raise httpx.ConnectError("connection refused", request=request)
+        if mode == "reject":
+            return httpx.Response(reject, json={"error": "rejected by the fake server"})
+        route = routes.get(request.url.path)
+        if route is None:
+            return httpx.Response(404, json={"error": "no such route"})
+        return route(json.loads(request.content))
+
+    return httpx.MockTransport(handler)
+
+
+def _reply_text(schema: object) -> str:
+    return json.dumps(sample_instance(schema)) if isinstance(schema, dict) else "pong"  # type: ignore[arg-type]
+
+
+def fake_ollama_transport(mode: FakeMode = "ok") -> httpx.MockTransport:
+    """An in-process Ollama: ``/api/chat`` and ``/api/embed``.
+
+    ``reject`` answers 404 (unknown model) and ``down`` refuses connections.
+    """
+
+    def chat(body: dict[str, object]) -> httpx.Response:
+        text = _reply_text(body.get("format"))
+        reply = {
+            "message": {"role": "assistant", "content": text},
+            "done_reason": "stop",
+            "prompt_eval_count": 4,
+            "eval_count": 2,
+        }
+        return httpx.Response(200, json=reply)
+
+    def embed(body: dict[str, object]) -> httpx.Response:
+        texts: list[str] = body["input"]  # type: ignore[assignment]
+        return httpx.Response(200, json={"embeddings": [_hash_vector(t) for t in texts]})
+
+    return _transport(mode, {"/api/chat": chat, "/api/embed": embed}, 404)
+
+
+def fake_openai_transport(mode: FakeMode = "ok") -> httpx.MockTransport:
+    """An in-process Chat Completions server: ``/chat/completions`` and ``/embeddings``.
+
+    ``reject`` answers 400 and ``down`` refuses connections.
+    """
+
+    def chat(body: dict[str, object]) -> httpx.Response:
+        schema = (body.get("response_format") or {}).get("json_schema", {}).get("schema")  # type: ignore[attr-defined]
+        message = {"role": "assistant", "content": _reply_text(schema)}
+        reply = {
+            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 4, "completion_tokens": 2},
+        }
+        return httpx.Response(200, json=reply)
+
+    def embed(body: dict[str, object]) -> httpx.Response:
+        texts: list[str] = body["input"]  # type: ignore[assignment]
+        data = [{"index": i, "embedding": _hash_vector(t)} for i, t in enumerate(texts)]
+        return httpx.Response(200, json={"data": data})
+
+    return _transport(mode, {"/chat/completions": chat, "/embeddings": embed}, 400)
