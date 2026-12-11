@@ -3,6 +3,7 @@ import math
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+
 from vane_agent.domain.bm25 import Bm25Index, tokenize
 
 
@@ -84,12 +85,12 @@ def test_rarer_terms_weigh_more() -> None:
 
 
 def test_more_occurrences_score_higher_but_saturate() -> None:
-    docs = [["x"], ["x", "x"], ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x"], ["y"]]
-    scores = Bm25Index(docs, b=0.0).scores(["x"])
+    docs = [["x"], ["x", "x"], ["x"] * 50, ["y"]]
+    scores = Bm25Index(docs, b=0.0, k1=1.5).scores(["x"])
+    ceiling = math.log(1 + (4 - 3 + 0.5) / (3 + 0.5)) * (1.5 + 1)
 
-    assert scores[0] < scores[1] < scores[2]
-    assert scores[2] - scores[1] < scores[1] - scores[0] + 1.0
-    assert scores[2] < Bm25Index(docs, b=0.0, k1=1.5).scores(["x"])[2] + 1e-9
+    assert scores[0] < scores[1] < scores[2] < ceiling
+    assert scores[2] > 0.95 * ceiling
 
 
 def test_longer_documents_are_penalised() -> None:
