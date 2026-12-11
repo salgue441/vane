@@ -19,6 +19,13 @@ TABLES = [
     "reference_driver_standings",
     "reference_team_standings",
 ]
+OPTIONAL_TABLES = [
+    "stints",
+    "race_control_messages",
+    "weather_samples",
+    "telemetry_car",
+    "telemetry_position",
+]
 
 
 @pytest.mark.parametrize("table", TABLES)

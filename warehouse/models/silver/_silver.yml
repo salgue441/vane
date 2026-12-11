@@ -17,6 +17,11 @@ sources:
       - name: pit_stops
       - name: reference_driver_standings
       - name: reference_team_standings
+      - name: stints
+      - name: race_control_messages
+      - name: weather_samples
+      - name: telemetry_car
+      - name: telemetry_position
 
 models:
   - name: stg_circuits
@@ -248,3 +253,87 @@ models:
         description: Identifier of the related teams row.
         data_tests:
           - not_null
+  - name: stg_stints
+    description: >
+      Tyre stints from OpenF1 (optional source). Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_entry_id
+        description: Identifier of the related row.
+        data_tests:
+          - not_null
+  - name: stg_race_control_messages
+    description: >
+      Race control messages from OpenF1 (optional source). Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_id
+        description: Identifier of the related row.
+        data_tests:
+          - not_null
+  - name: stg_weather_samples
+    description: >
+      Weather readings from OpenF1, about one a minute (optional source). Latest row per id by _lsn then _ingested_at.
+      is_deleted is true when the latest event was a delete; the row keeps its before-image.
+    columns:
+      - name: id
+        description: Row identifier (UUID).
+        data_tests:
+          - not_null
+          - unique
+      - name: is_deleted
+        description: True when the latest change event for this id was a delete.
+        data_tests:
+          - not_null
+      - name: session_id
+        description: Identifier of the related row.
+        data_tests:
+          - not_null
+  - name: stg_telemetry_car
+    description: >
+      Car sensor readings from OpenF1, about four a second per car (optional
+      source). They reach Bronze straight from the broker, so there is no row
+      id: one row per session, driver and moment.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_id, recorded_at]
+  - name: stg_telemetry_position
+    description: >
+      Car positions on the circuit from OpenF1 (optional source), one row per
+      session, driver and moment. A view over Bronze that no build step reads.
+  - name: int_clean_laps
+    description: >
+      Every timed lap of a race or sprint with the flags behind the clean-lap
+      rule (see mart_lap_pace): is_pit_lap, is_neutralised (from race control
+      messages where the session has them, otherwise inferred from lap times)
+      and is_clean.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [result_id, lap_number]
+    columns:
+      - name: result_id
+        description: Session entry of the lap.
+        data_tests: [not_null]
+      - name: is_clean
+        description: Whether the lap counts towards race pace.
+        data_tests: [not_null]

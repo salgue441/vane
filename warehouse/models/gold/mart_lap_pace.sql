@@ -29,109 +29,13 @@ laps as (
 
 ),
 
-timed_laps as (
-
-    select
-        results.result_id,
-        results.session_id,
-        laps.lap_number,
-        laps.lap_time_ms
-    from laps
-    inner join results on laps.session_entry_id = results.result_id
-    where laps.lap_time_ms > 0 and not laps.is_lap_deleted
-
-),
-
-field_lap_medians as (
-
-    select
-        session_id,
-        lap_number,
-        median(lap_time_ms) as field_median_ms
-    from timed_laps
-    where lap_number > 1
-    group by session_id, lap_number
-
-),
-
-typical_laps as (
-
-    select
-        session_id,
-        median(field_median_ms) as typical_ms
-    from field_lap_medians
-    group by session_id
-
-),
-
-neutralised_laps as (
-
-    select
-        field_lap_medians.session_id,
-        field_lap_medians.lap_number
-    from field_lap_medians
-    inner join typical_laps on field_lap_medians.session_id = typical_laps.session_id
-    where field_lap_medians.field_median_ms > {{ var('neutralised_lap_ratio') }} * typical_laps.typical_ms
-
-),
-
-pit_laps as (
-
-    select
-        session_entry_id,
-        lap_number
-    from {{ ref('stg_pit_stops') }}
-    where not is_deleted and lap_number is not null
-
-    union
-
-    select
-        session_entry_id,
-        lap_number + 1 as lap_number
-    from {{ ref('stg_pit_stops') }}
-    where not is_deleted and lap_number is not null
-
-),
-
-candidate_laps as (
-
-    select
-        timed_laps.result_id,
-        timed_laps.lap_time_ms
-    from timed_laps
-    left join pit_laps
-        on
-            timed_laps.result_id = pit_laps.session_entry_id
-            and timed_laps.lap_number = pit_laps.lap_number
-    left join neutralised_laps
-        on
-            timed_laps.session_id = neutralised_laps.session_id
-            and timed_laps.lap_number = neutralised_laps.lap_number
-    where
-        timed_laps.lap_number > 1
-        and pit_laps.lap_number is null
-        and neutralised_laps.lap_number is null
-
-),
-
-driver_medians as (
-
-    select
-        result_id,
-        median(lap_time_ms) as driver_median_ms
-    from candidate_laps
-    group by result_id
-
-),
-
 clean_laps as (
 
     select
-        candidate_laps.result_id,
-        candidate_laps.lap_time_ms
-    from candidate_laps
-    inner join driver_medians on candidate_laps.result_id = driver_medians.result_id
-    where candidate_laps.lap_time_ms <= {{ var('slow_lap_ratio') }} * driver_medians.driver_median_ms
+        result_id,
+        lap_time_ms
+    from {{ ref('int_clean_laps') }}
+    where is_clean
 
 ),
 

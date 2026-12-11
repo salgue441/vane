@@ -11,13 +11,14 @@ models:
       "race pace" of the glossary: the median clean-lap time. A clean lap is
       a lap with a recorded time that is not the first lap, not a pit in-lap
       (the lap of a pit stop) and not an out-lap (the lap after a pit stop),
-      is not deleted, and is not run under neutralisation. Race-control data
-      (safety car, virtual safety car, red flag) does not exist in this
-      warehouse, so neutralisation is inferred from the times: (1) a lap
-      number is neutralised when the median lap time of the whole field on
+      is not deleted, and is not run under neutralisation. Where a session has
+      race control messages (replayed from OpenF1, which is optional), a lap
+      is neutralised from the lap a safety car or virtual safety car is
+      deployed to the lap it is called in, and on the lap of a red flag and
+      the one after. Otherwise neutralisation is inferred from the times: a
+      lap number is neutralised when the median lap time of the whole field on
       that lap is more than 10 percent above the session's typical lap (the
-      median over laps of the field median), which removes safety car,
-      virtual safety car and red-flag laps for every driver at once; (2) a
+      median over laps of the field median). In every session, a
       lap is dropped when it is more than 10 percent slower than the driver's
       own median over the laps left after the other rules, which removes
       spins, mistakes and heavy traffic and, before 2011, pit in-laps and

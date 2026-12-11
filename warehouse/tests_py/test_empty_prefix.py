@@ -8,7 +8,7 @@ import pytest
 from warehouse.tests_py.bronze import build_events, write_bronze
 from warehouse.tests_py.dbt_harness import query, run_dbt
 from warehouse.tests_py.paths import FIXTURE_DIR
-from warehouse.tests_py.test_silver import TABLES
+from warehouse.tests_py.test_silver import OPTIONAL_TABLES, TABLES
 
 pytestmark = pytest.mark.integration
 
@@ -22,7 +22,9 @@ GOLD_MODELS = [
     "mart_pit_stops",
     "mart_qualifying",
     "mart_race_results",
+    "mart_stints",
     "mart_team_standings",
+    "mart_telemetry_laps",
 ]
 
 
@@ -58,7 +60,7 @@ def test_no_table_has_files(tmp_path: Path, *, bronze_exists: bool) -> None:
         bronze.mkdir()
     run = run_dbt(["build"], bronze_root=bronze, workdir=tmp_path / "run")
     assert run.success, run.failures()
-    for table in TABLES:
+    for table in TABLES + OPTIONAL_TABLES:
         assert _table_exists(run.database, "silver", f"stg_{table}")
     for model in GOLD_MODELS:
         assert _table_exists(run.database, "gold", model)

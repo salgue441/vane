@@ -1,0 +1,206 @@
+version: 2
+
+# Marts fed by OpenF1, which is optional: without a download they are empty.
+models:
+  - name: mart_stints
+    description: >
+      Tyre stints: one row per stint of a driver in a race session, for
+      sessions whose OpenF1 data was replayed (empty otherwise). A stint is a
+      run on one set of tyres between pit stops. Pace figures use clean laps
+      only, as defined in mart_lap_pace. degradation_ms_per_lap is the slope of
+      lap time over lap number within the stint; it mixes tyre wear (which
+      makes laps slower) with fuel burn (which makes them faster), so it is
+      often negative and is meant for comparing stints of the same race.
+    meta:
+      grain: one row per tyre stint of a driver entry in a race session
+      primary_key: stint_id
+      derived_from: openf1
+      join_keys:
+        result_id: mart_race_results.result_id
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [result_id, stint_number]
+    columns:
+      - name: stint_id
+        description: "Identifier of the stint."
+        data_tests: [not_null, unique]
+      - name: result_id
+        description: "Entry of the driver in the session. Join to mart_race_results."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_race_results')
+                field: result_id
+      - name: race_id
+        description: "Round of the session. Join to dim_races."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: session_id
+        description: "Identifier of the race or sprint session."
+        data_tests: [not_null]
+      - name: session_type
+        description: "Kind of session: R is the Grand Prix race, SR is the sprint race."
+        data_tests: [not_null]
+      - name: season_year
+        description: "Championship season."
+        data_tests: [not_null]
+      - name: round_number
+        description: "Position of the race in the season calendar, starting at 1."
+        data_tests: [not_null]
+      - name: race_name
+        description: "Name of the Grand Prix."
+      - name: driver_id
+        description: "Driver. Join to dim_drivers."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: "Full name of the driver."
+      - name: team_id
+        description: "Team the driver represented in the session. Join to dim_teams."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: "Name of the team."
+      - name: stint_number
+        description: "Order of the stint within the entry, starting at 1."
+        data_tests: [not_null]
+      - name: compound
+        description: "Tyre compound: SOFT, MEDIUM, HARD, INTERMEDIATE, WET, UNKNOWN or TEST_UNKNOWN. Null when the source does not say."
+      - name: tyre_age_at_start
+        description: "Laps already driven on this set of tyres when the stint began."
+      - name: lap_start
+        description: "First lap of the stint."
+        data_tests: [not_null]
+      - name: lap_end
+        description: "Last lap of the stint. Null while the stint is still running in the replay."
+      - name: lap_count
+        description: "Number of laps of the stint that have lap data."
+        data_tests: [not_null]
+      - name: clean_lap_count
+        description: "Number of clean laps in the stint (see mart_lap_pace for the rule)."
+        data_tests: [not_null]
+      - name: median_lap_ms
+        description: "Median clean-lap time of the stint in milliseconds, rounded. Null without a clean lap."
+      - name: degradation_ms_per_lap
+        description: "Change in clean-lap time per lap of the stint in milliseconds, by least squares; positive means getting slower. Null with fewer than 5 clean laps."
+
+  - name: mart_telemetry_laps
+    description: >
+      Car telemetry summarised per lap: one row per driver per lap of a race
+      session whose OpenF1 data was replayed (empty otherwise). The car's
+      sensors are sampled about four times a second, so shares are fractions
+      of the samples in the lap, which approximate fractions of the lap time.
+      Samples are assigned to laps by the lap start times OpenF1 records.
+    meta:
+      grain: one row per driver entry per lap with telemetry
+      primary_key: [result_id, lap_number]
+      derived_from: openf1
+      join_keys:
+        result_id: mart_race_results.result_id
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [result_id, lap_number]
+    columns:
+      - name: result_id
+        description: "Entry of the driver in the session. Join to mart_race_results."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_race_results')
+                field: result_id
+      - name: race_id
+        description: "Round of the session. Join to dim_races."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: session_id
+        description: "Identifier of the race or sprint session."
+        data_tests: [not_null]
+      - name: session_type
+        description: "Kind of session: R is the Grand Prix race, SR is the sprint race."
+        data_tests: [not_null]
+      - name: season_year
+        description: "Championship season."
+        data_tests: [not_null]
+      - name: round_number
+        description: "Position of the race in the season calendar, starting at 1."
+        data_tests: [not_null]
+      - name: race_name
+        description: "Name of the Grand Prix."
+      - name: driver_id
+        description: "Driver. Join to dim_drivers."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: "Full name of the driver."
+      - name: team_id
+        description: "Team the driver represented in the session. Join to dim_teams."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: "Name of the team."
+      - name: lap_number
+        description: "Lap of the race, starting at 1."
+        data_tests: [not_null]
+      - name: lap_time_ms
+        description: "Official time of the lap in milliseconds. Null when the lap has no time or was deleted."
+      - name: is_clean_lap
+        description: "Whether the lap is a clean lap (see mart_lap_pace for the rule)."
+        data_tests: [not_null]
+      - name: sample_count
+        description: "Telemetry samples recorded during the lap."
+        data_tests: [not_null]
+      - name: top_speed_kph
+        description: "Highest speed sampled on the lap, in kilometres per hour."
+        data_tests: [not_null]
+      - name: avg_speed_kph
+        description: "Mean sampled speed in kilometres per hour."
+        data_tests: [not_null]
+      - name: max_rpm
+        description: "Highest engine speed sampled, in revolutions per minute."
+        data_tests: [not_null]
+      - name: avg_throttle_pct
+        description: "Mean throttle application in percent (0 to 100)."
+        data_tests: [not_null]
+      - name: full_throttle_share
+        description: "Share of samples at full throttle (99 percent or more), 0 to 1."
+        data_tests: [not_null]
+      - name: braking_share
+        description: "Share of samples with the brake applied, 0 to 1."
+        data_tests: [not_null]
+      - name: drs_open_share
+        description: "Share of samples with the DRS flap open, 0 to 1."
+        data_tests: [not_null]
