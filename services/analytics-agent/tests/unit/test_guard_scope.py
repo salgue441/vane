@@ -1,14 +1,25 @@
 import duckdb
 import pytest
 from sqlglot import exp
-from vane_agent.domain.guard_scope import visible_cte_names
 
 from vane_agent.domain.guard_parse import parse_single
+from vane_agent.domain.guard_scope import visible_cte_names
 
 
-def visible_at(sql: str, table_name: str, occurrence: int = 0) -> frozenset[str]:
-    tables = [t for t in parse_single(sql).find_all(exp.Table) if t.name == table_name]
-    return visible_cte_names(tables[occurrence])
+def visible_at(sql: str, table_name: str, *, nested: bool | None = None) -> frozenset[str]:
+    """Names visible to the reference called ``table_name``.
+
+    Several references may share a name; ``nested`` picks the one inside a CTE
+    or subquery (``True``) or the one in the outermost query (``False``).
+    """
+    found = [
+        table
+        for table in parse_single(sql).find_all(exp.Table)
+        if table.name == table_name
+        and nested in (None, table.find_ancestor(exp.CTE, exp.Subquery) is not None)
+    ]
+    assert len(found) == 1
+    return visible_cte_names(found[0])
 
 
 def test_a_statement_without_ctes_sees_none() -> None:
@@ -75,8 +86,8 @@ def test_the_scoping_rules_match_what_duckdb_does() -> None:
 
     shadowing = "WITH t AS (SELECT x + 10 AS x FROM t) SELECT * FROM t"
     assert engine.execute(shadowing).fetchall() == [(11,)]
-    assert "t" not in visible_at(shadowing, "t", 0)
-    assert "t" in visible_at(shadowing, "t", 1)
+    assert "t" not in visible_at(shadowing, "t", nested=True)
+    assert "t" in visible_at(shadowing, "t", nested=False)
 
     backward = "WITH a AS (SELECT 5 AS x), b AS (SELECT * FROM a) SELECT * FROM b"
     assert engine.execute(backward).fetchall() == [(5,)]
@@ -90,5 +101,5 @@ def test_the_scoping_rules_match_what_duckdb_does() -> None:
     leaking = "SELECT * FROM (WITH a AS (SELECT 1 AS x) SELECT * FROM a), a"
     with pytest.raises(duckdb.CatalogException):
         engine.execute(leaking)
-    assert "a" in visible_at(leaking, "a", 0)
-    assert "a" not in visible_at(leaking, "a", 1)
+    assert "a" in visible_at(leaking, "a", nested=True)
+    assert "a" not in visible_at(leaking, "a", nested=False)
