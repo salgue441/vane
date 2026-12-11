@@ -87,7 +87,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
-testpaths = ["packages", "services", "tests"]
+testpaths = ["packages", "services", "tests", "warehouse/tests_py"]
 pythonpath = ["."]
 xfail_strict = true
 markers = [
