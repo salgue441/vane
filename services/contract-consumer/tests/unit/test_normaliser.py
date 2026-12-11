@@ -1,11 +1,11 @@
 from datetime import date
 
 import pytest
+
+from vane_consumer.domain.normaliser import Normaliser
 from vane_contracts.catalog import default_registry
 from vane_contracts.domain.base import Contract
 from vane_contracts.domain.registry import ContractRegistry
-
-from vane_consumer.domain.normaliser import Normaliser
 
 
 class Dated(Contract):
