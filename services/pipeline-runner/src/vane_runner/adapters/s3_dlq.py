@@ -2,10 +2,10 @@
 
 import io
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pyarrow.parquet as pq
 
@@ -40,60 +40,70 @@ class Boto3ObjectReader:
         return self._client.get_object(Bucket=self._bucket, Key=key)["Body"].read()
 
 
+type _Origin = tuple[str, int, int] | tuple[str, int]
+
+
 @dataclass(frozen=True, slots=True)
-class _File:
-    reasons: tuple[str, ...]
-    times: tuple[datetime, ...]
+class _Letter:
+    origin: _Origin
+    reason: str
+    quarantined_at: datetime | None
 
 
 class S3DlqCounter:
-    """Reads the ``reason`` and ``quarantined_at`` columns of dead-letter files.
+    """Reads the dead-letter files, counting each quarantined message once.
 
-    Dead-letter files never change, so each is downloaded once per process.
+    Delivery is at-least-once, so a message can be in the queue twice; it is
+    recognised by the topic, partition and offset it came from. Dead-letter
+    files never change, so each is downloaded once per process.
     """
 
     def __init__(self, objects: ObjectReader, prefix: str = DLQ_PREFIX) -> None:
         """Count the files under ``prefix`` of ``objects``."""
         self._objects = objects
         self._prefix = prefix
-        self._read: dict[str, _File] = {}
+        self._read: dict[str, tuple[_Letter, ...]] = {}
 
     def counts(self) -> Mapping[str, int]:
-        """Return rows per reason; empty when there are no dead-letter files.
+        """Return messages per reason; empty when there are no dead-letter files.
 
         Raises:
             ValueError: A dead-letter file has no ``reason`` column.
 
         """
-        totals: Counter[str] = Counter()
-        for file in self._files():
-            totals.update(file.reasons)
-        return dict(totals)
+        return dict(Counter(letter.reason for letter in self._letters()))
 
     def times(self) -> list[datetime]:
-        """Return when each record was quarantined, where the file says.
+        """Return when each message was quarantined, where the file says.
 
         Raises:
             ValueError: A dead-letter file has no ``reason`` column.
 
         """
-        return [moment for file in self._files() for moment in file.times]
+        return [at for letter in self._letters() if (at := letter.quarantined_at) is not None]
 
-    def _files(self) -> Iterator[_File]:
+    def _letters(self) -> Iterable[_Letter]:
+        found: dict[_Origin, _Letter] = {}
         for key in self._objects.list_keys(self._prefix):
-            if key.endswith(".parquet"):
-                if key not in self._read:
-                    self._read[key] = self._load(key)
-                yield self._read[key]
+            if not key.endswith(".parquet"):
+                continue
+            if key not in self._read:
+                self._read[key] = self._load(key)
+            for letter in self._read[key]:
+                found.setdefault(letter.origin, letter)
+        return found.values()
 
-    def _load(self, key: str) -> _File:
+    def _load(self, key: str) -> tuple[_Letter, ...]:
         table = pq.read_table(io.BytesIO(self._objects.read(key)))
         if "reason" not in table.column_names:
             raise ValueError(f"{key} has no reason column")
-        reasons = tuple(
-            reason if reason is not None else _UNKNOWN_REASON
-            for reason in table.column("reason").to_pylist()
-        )
-        stamped = "quarantined_at" in table.column_names
-        times = table.column("quarantined_at").to_pylist() if stamped else []
-        return _File(reasons, tuple(moment for moment in times if moment is not None))
+        return tuple(_letter(key, row, values) for row, values in enumerate(table.to_pylist()))
+
+
+def _letter(key: str, row: int, values: Mapping[str, Any]) -> _Letter:
+    try:
+        origin: _Origin = (values["topic"], values["partition"], values["offset"])
+    except KeyError:
+        origin = (key, row)  # Without an origin, every row stands for itself.
+    reason = values["reason"] if values["reason"] is not None else _UNKNOWN_REASON
+    return _Letter(origin, reason, values.get("quarantined_at"))

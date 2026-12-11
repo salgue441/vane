@@ -150,3 +150,28 @@ def test_a_file_is_downloaded_only_once() -> None:
     counter.counts()
 
     assert reads == ["dlq/1.parquet"]
+
+
+def delivered(*offsets: int) -> bytes:
+    sink = io.BytesIO()
+    table = pa.table(
+        {
+            "reason": ["r"] * len(offsets),
+            "topic": ["vane.f1.laps"] * len(offsets),
+            "partition": [0] * len(offsets),
+            "offset": list(offsets),
+            "quarantined_at": [datetime(2026, 12, 10, tzinfo=UTC)] * len(offsets),
+        }
+    )
+    pq.write_table(table, sink)
+    return sink.getvalue()
+
+
+def test_a_message_redelivered_to_the_queue_is_counted_once() -> None:
+    store = MemoryObjects(
+        {"dlq/dt=a/1-2.parquet": delivered(1, 2), "dlq/dt=a/1-3.parquet": delivered(1, 2, 3)}
+    )
+    counter = S3DlqCounter(store)
+
+    assert counter.counts() == {"r": 3}
+    assert len(counter.times()) == 3
