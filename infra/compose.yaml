@@ -2,6 +2,42 @@
 # the environment (see .env.example). Ports are published on loopback only.
 name: vane
 
+# Memory budget (mem_limit, MB): infrastructure 3200 (postgres 768, redpanda 1024,
+# object-store 512, bucket-init 128, debezium-server 768) plus the applications
+# replayer 256, contract-consumer 512 = 3968 for the `core` profile. The
+# pipeline-runner (1536) is in the `pipeline` profile, which `make up` enables
+# once warehouse/ exists: 5504 in total, well under the 8 GB ceiling.
+
+# Liveness of the Python services: each touches its heartbeat file in every
+# loop iteration; the check fails when the file is missing or older than
+# VANE_HEARTBEAT_MAX_AGE seconds (set per service).
+x-heartbeat-check: &heartbeat-check
+  test:
+    - CMD-SHELL
+    - >-
+      f=/run/vane/heartbeat; [ -f $$f ] &&
+      [ $$(( $$(date +%s) - $$(stat -c %Y $$f) )) -lt $$VANE_HEARTBEAT_MAX_AGE ]
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 60s
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  stop_grace_period: 30s
+
+networks:
+  default:
+    # An explicit subnet keeps `up` working on hosts whose default address
+    # pools are exhausted. Override VANE_SUBNET if this range is taken.
+    ipam:
+      config:
+        - subnet: ${VANE_SUBNET:-10.213.0.0/24}
+
 services:
   postgres:
     image: postgres:17
@@ -152,6 +188,127 @@ services:
       timeout: 5s
       retries: 30
       start_period: 15s
+
+  replayer:
+    <<: *app
+    profiles: [core]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile
+      target: replayer
+      args:
+        SERVICE: vane-replayer
+    image: vane/replayer:${VANE_IMAGE_TAG:-dev}
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # After the replay completes the container stays up and healthy (it marks
+    # /run/vane/done), so `up --wait` and the restart policy do not replay again.
+    command:
+      - sh
+      - -c
+      - >-
+        vane-replayer run; rc=$$?;
+        if [ $$rc -eq 0 ]; then touch /run/vane/done; exec sleep infinity; fi;
+        exit $$rc
+    environment:
+      VANE_PG_DSN: postgresql://${VANE_PG_USER:?set in .env}:${VANE_PG_PASSWORD:?set in .env}@postgres:5432/${VANE_PG_DB:?set in .env}
+      VANE_DATA_DIR: /data
+      # Empty: replay the downloaded dump. /fixture: replay the committed
+      # fixture weekend (`make up FIXTURE=1`).
+      VANE_DUMP_DIR: ${VANE_REPLAYER_DUMP_DIR:-}
+      VANE_CONFIG_DIR: /app/config
+      VANE_CONFIG_POLL: "1"
+      VANE_HEARTBEAT_FILE: /run/vane/heartbeat
+      VANE_HEARTBEAT_MAX_AGE: "60"
+    volumes:
+      - ../config:/app/config:ro
+      - ${VANE_DATA_HOST_DIR:-../data}:/data:ro
+      - ../services/replayer/tests/fixtures/weekend:/fixture:ro
+    tmpfs:
+      - /tmp:size=64m
+      - /run/vane:uid=10001,gid=10001,mode=0700,size=1m
+    healthcheck:
+      <<: *heartbeat-check
+      test:
+        - CMD-SHELL
+        - >-
+          [ -f /run/vane/done ] || { f=/run/vane/heartbeat; [ -f $$f ] &&
+          [ $$(( $$(date +%s) - $$(stat -c %Y $$f) )) -lt $$VANE_HEARTBEAT_MAX_AGE ]; }
+
+  contract-consumer:
+    <<: *app
+    profiles: [core]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile
+      target: contract-consumer
+      args:
+        SERVICE: vane-consumer
+    image: vane/contract-consumer:${VANE_IMAGE_TAG:-dev}
+    mem_limit: 512m
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      bucket-init:
+        condition: service_healthy
+    environment:
+      VANE_KAFKA_BOOTSTRAP: redpanda:9092
+      VANE_S3_ENDPOINT: http://object-store:8333
+      VANE_S3_ACCESS_KEY: ${VANE_S3_ACCESS_KEY:?set in .env}
+      VANE_S3_SECRET_KEY: ${VANE_S3_SECRET_KEY:?set in .env}
+      VANE_S3_BUCKET: ${VANE_S3_BUCKET:-bronze}
+      VANE_CONFIG_DIR: /app/config
+      VANE_CONFIG_POLL: "1"
+      VANE_HEARTBEAT_FILE: /run/vane/heartbeat
+      VANE_HEARTBEAT_MAX_AGE: "60"
+    volumes:
+      - ../config:/app/config:ro
+    tmpfs:
+      - /tmp:size=64m
+      - /run/vane:uid=10001,gid=10001,mode=0700,size=1m
+    healthcheck: *heartbeat-check
+
+  # Needs warehouse/ (the dbt project) at image build time, so it lives in its
+  # own profile. `make up` enables `pipeline` when warehouse/ exists.
+  pipeline-runner:
+    <<: *app
+    profiles: [pipeline]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile
+      target: pipeline-runner
+      args:
+        SERVICE: vane-runner
+    image: vane/pipeline-runner:${VANE_IMAGE_TAG:-dev}
+    mem_limit: 1536m
+    # Runs as the host user so the snapshot directory on the host is writable
+    # and readable by both sides; the future agent mounts it read-only.
+    user: "${VANE_UID:-10001}:${VANE_GID:-10001}"
+    depends_on:
+      bucket-init:
+        condition: service_healthy
+      contract-consumer:
+        condition: service_healthy
+    environment:
+      VANE_S3_ENDPOINT: http://object-store:8333
+      VANE_S3_ACCESS_KEY: ${VANE_S3_ACCESS_KEY:?set in .env}
+      VANE_S3_SECRET_KEY: ${VANE_S3_SECRET_KEY:?set in .env}
+      VANE_S3_BUCKET: ${VANE_S3_BUCKET:-bronze}
+      VANE_SNAPSHOT_DIR: /var/vane/snapshots
+      VANE_CONFIG_DIR: /app/config
+      VANE_CONFIG_POLL: "1"
+      VANE_HEARTBEAT_FILE: /run/vane/heartbeat
+      # A cycle (dbt build) can outlast interval_seconds; allow for it.
+      VANE_HEARTBEAT_MAX_AGE: "300"
+    volumes:
+      - ../config:/app/config:ro
+      - ${VANE_SNAPSHOT_HOST_DIR:-../var/snapshots}:/var/vane/snapshots
+    tmpfs:
+      - /tmp:size=512m
+      - /run/vane:uid=10001,gid=10001,mode=0777,size=1m
+    healthcheck: *heartbeat-check
 
 volumes:
   pgdata:

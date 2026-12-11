@@ -1,7 +1,10 @@
 """Session-scoped Compose stack shared by the infrastructure integration tests.
 
 The stack is started once under a unique project name, on free loopback ports
-and a free subnet, and always torn down with its volumes.
+and a free subnet (through ``VANE_SUBNET``), and always torn down with its
+volumes. Only the infrastructure services are started: the application
+containers replay data and consume topics, which would interfere with the
+tests that drive those streams themselves.
 """
 
 import ipaddress
@@ -25,6 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = REPO / "infra" / "compose.yaml"
 ENV_EXAMPLE = REPO / ".env.example"
 UP_TIMEOUT_SECONDS = 420
+INFRASTRUCTURE = ("postgres", "redpanda", "object-store", "bucket-init", "debezium-server")
 
 
 @dataclass(frozen=True)
@@ -108,7 +112,7 @@ def _free_subnet() -> str:
 
 
 def _compose(
-    project: str, env_file: Path, override: Path, *args: str, timeout: int
+    project: str, env_file: Path, *args: str, timeout: int
 ) -> subprocess.CompletedProcess[str]:
     cmd = [
         "docker",
@@ -119,8 +123,6 @@ def _compose(
         str(env_file),
         "-f",
         str(COMPOSE_FILE),
-        "-f",
-        str(override),
         "--profile",
         "core",
         *args,
@@ -139,6 +141,7 @@ def _test_env() -> dict[str, str]:
     )
     env["VANE_KAFKA_BOOTSTRAP"] = f"127.0.0.1:{env['VANE_KAFKA_PORT']}"
     env["VANE_S3_ENDPOINT"] = f"http://127.0.0.1:{env['VANE_S3_PORT']}"
+    env["VANE_SUBNET"] = _free_subnet()
     return env
 
 
@@ -154,19 +157,17 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
     env = _test_env()
     env_file = workdir / "env"
     env_file.write_text("".join(f"{k}={v}\n" for k, v in env.items()))
-    override = workdir / "override.yaml"
-    override.write_text(
-        f"networks:\n  default:\n    ipam:\n      config:\n        - subnet: {_free_subnet()}\n"
-    )
     project = f"vane-it-{uuid.uuid4().hex[:8]}"
     try:
-        up = _compose(project, env_file, override, "up", "-d", "--wait", timeout=UP_TIMEOUT_SECONDS)
+        up = _compose(
+            project, env_file, "up", "-d", "--wait", *INFRASTRUCTURE, timeout=UP_TIMEOUT_SECONDS
+        )
         if up.returncode != 0:
-            logs = _compose(project, env_file, override, "logs", "--tail", "60", timeout=60)
+            logs = _compose(project, env_file, "logs", "--tail", "60", timeout=60)
             pytest.fail(f"compose up failed:\n{up.stderr}\n{logs.stdout}")
         yield Stack(project=project, env=env)
     finally:
-        _compose(project, env_file, override, "down", "-v", "--remove-orphans", timeout=180)
+        _compose(project, env_file, "down", "-v", "--remove-orphans", timeout=180)
 
 
 @pytest.fixture(scope="session")
