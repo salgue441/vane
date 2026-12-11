@@ -1,6 +1,14 @@
 -- Operational schema for the Formula 1 source of truth.
 -- Every table carries the same four bookkeeping columns and replicates full
 -- row images, so downstream consumers always see complete before/after rows.
+--
+-- This is the source system, and source systems hold dirty data. A few rules
+-- are deliberately not enforced here, so that bad rows reach change data
+-- capture and are caught by the data contracts instead:
+--   * session_entries.session_id and driver_id may be null;
+--   * session_entries.status is not limited to the known vocabulary;
+--   * laps may repeat a (session_entry_id, lap_number).
+-- Keys, foreign keys and everything the replayer's idempotence rests on stay.
 
 create schema f1;
 
@@ -108,17 +116,14 @@ create table f1.session_entries (
     source_ref text not null unique,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
-    session_id uuid not null references f1.sessions (id),
-    driver_id uuid not null references f1.drivers (id),
+    session_id uuid references f1.sessions (id),
+    driver_id uuid references f1.drivers (id),
     team_id uuid not null references f1.teams (id),
     car_number int,
     grid int,
     position int,
     is_classified boolean,
-    status text check (status in (
-        'finished', 'lapped', 'accident', 'retired', 'disqualified',
-        'did_not_start', 'did_not_qualify', 'did_not_prequalify'
-    )),
+    status text,
     points numeric(6, 2),
     time_ms bigint,
     laps_completed int,
@@ -138,9 +143,9 @@ create table f1.laps (
     lap_number int not null,
     position int,
     lap_time_ms bigint,
-    is_deleted boolean not null,
-    unique (session_entry_id, lap_number)
+    is_deleted boolean not null
 );
+create index laps_entry_lap_number on f1.laps (session_entry_id, lap_number);
 alter table f1.laps replica identity full;
 create trigger laps_touch_updated_at before update on f1.laps
     for each row execute function f1.touch_updated_at();
