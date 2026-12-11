@@ -11,6 +11,7 @@ alone, so replaying produces no spurious change events.
 """
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from uuid import UUID
 
 import psycopg
@@ -82,6 +83,10 @@ class PostgresStore:
     def __init__(self, connection: psycopg.Connection) -> None:
         """Use ``connection``, which should be in autocommit mode."""
         self._connection = connection
+
+    def transaction(self) -> AbstractContextManager[object]:
+        """Commit the writes of the block, and of anything else on this connection, together."""
+        return self._connection.transaction()
 
     def upsert(self, table: Table, rows: Sequence[Row]) -> None:
         """Insert rows, or overwrite those whose id already exists.

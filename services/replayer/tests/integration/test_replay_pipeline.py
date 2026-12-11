@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from uuid import UUID
 
@@ -43,6 +44,9 @@ class SpyStore:
     def __init__(self, inner: PostgresStore) -> None:
         self._inner = inner
         self.statuses: dict[UUID, list[str]] = {}
+
+    def transaction(self) -> AbstractContextManager[object]:
+        return self._inner.transaction()
 
     def upsert(self, table: Table, rows: Sequence[Row]) -> None:
         for row in rows:

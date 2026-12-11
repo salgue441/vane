@@ -1,6 +1,7 @@
 """Port for writing the operational database."""
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from typing import Protocol
 from uuid import UUID
 
@@ -21,4 +22,11 @@ class OperationalStore(Protocol):
 
     def update(self, table: Table, row_id: UUID, changes: Mapping[str, Scalar]) -> None:
         """Change columns of an existing row."""
+        ...
+
+    def transaction(self) -> AbstractContextManager[object]:
+        """Group the writes made inside the block, and any progress saved with them.
+
+        Everything commits together or not at all.
+        """
         ...

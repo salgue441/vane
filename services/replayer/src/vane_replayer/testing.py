@@ -1,6 +1,7 @@
 """Builders and test doubles for code that depends on the replayer's ports."""
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any, cast
@@ -114,6 +115,10 @@ class FakeStore:
         if "status" in changes and table is Table.SESSIONS:
             self.session_statuses.setdefault(row_id, []).append(str(changes["status"]))
         self.log.append(("update", table, row_id))
+
+    def transaction(self) -> AbstractContextManager[object]:
+        """Do nothing: every write is immediately visible."""
+        return nullcontext()
 
     def table(self, table: Table) -> list[Row]:
         """Return the rows of one table."""

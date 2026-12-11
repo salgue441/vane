@@ -108,11 +108,13 @@ class LiveReplay:
         for at_ms, group in groupby(session.events[start:], key=attrgetter("at_ms")):
             batch = list(group)
             self._pacer.wait_until(at_ms, self._settings.current())
-            self._apply(batch)
             done += len(batch)
-            self._progress.save(Progress(session.ref, done, complete=done == total))
+            with self._store.transaction():
+                self._apply(batch)
+                self._progress.save(Progress(session.ref, done, complete=done == total))
         if total == 0:
-            self._progress.save(Progress(session.ref, 0, complete=True))
+            with self._store.transaction():
+                self._progress.save(Progress(session.ref, 0, complete=True))
         return done - start
 
     def _apply(self, batch: Sequence[Event]) -> None:
