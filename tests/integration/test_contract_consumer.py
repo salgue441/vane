@@ -5,7 +5,7 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -23,7 +23,7 @@ from confluent_kafka import TopicPartition as KafkaTopicPartition
 
 from tests.integration.conftest import Message, Stack
 from vane_consumer.adapters.arrow_schema import bronze_schema
-from vane_consumer.main import read_environment, serve
+from vane_consumer.main import ServiceEnvironment, read_environment, serve
 from vane_contracts.catalog import default_registry
 
 if TYPE_CHECKING:
@@ -152,7 +152,7 @@ def _drained(stack: Stack, group: str) -> bool:
     return bool(offsets) and all(done == end for done, end in offsets.values())
 
 
-def _run_until(stack: Stack, config_dir: Path, finished: Callable[[], bool]) -> int:
+def _run_until(env: ServiceEnvironment, config_dir: Path, finished: Callable[[], bool]) -> int:
     stop = threading.Event()
 
     def watch() -> None:
@@ -163,7 +163,7 @@ def _run_until(stack: Stack, config_dir: Path, finished: Callable[[], bool]) -> 
 
     watcher = threading.Thread(target=watch, daemon=True)
     watcher.start()
-    code = serve(read_environment(stack.env), config_dir, stop)
+    code = serve(env, config_dir, stop)
     watcher.join(timeout=5)
     return code
 
@@ -171,8 +171,16 @@ def _run_until(stack: Stack, config_dir: Path, finished: Callable[[], bool]) -> 
 @pytest.fixture(scope="module")
 def landed(
     stack: Stack, pg: Pg, collect: Collect, tmp_path_factory: pytest.TempPathFactory
-) -> dict[str, Any]:
-    """Produce events and garbage, run the consumer until drained, and return what it did."""
+) -> Iterator[dict[str, Any]]:
+    """Produce events and garbage, run the consumer until drained, and return what it did.
+
+    The consumer writes to a bucket of its own, so the objects it lands never
+    leak into tests that expect the shared bucket to hold only their files.
+    """
+    s3 = _s3(stack)
+    bucket = f"cc-{uuid.uuid4().hex[:12]}"
+    s3.create_bucket(Bucket=bucket)
+    env = read_environment({**stack.env, "VANE_S3_BUCKET": bucket})
     _insert_rows(pg)
     marker = f"garbage-{uuid.uuid4().hex}"
     producer = Producer({"bootstrap.servers": stack.kafka_bootstrap})
@@ -188,27 +196,31 @@ def landed(
     (config_dir / "contract-consumer.yaml").write_text(
         f"group_id: {group}\nmax_seconds: 0.5\npoll_timeout_seconds: 0.2\n"
     )
-    started = time.monotonic()
-    code = _run_until(stack, config_dir, lambda: _drained(stack, group))
-    s3 = _s3(stack)
-    first_keys = _keys(s3, stack.bucket)
-    return {
-        "marker": marker,
-        "group": group,
-        "config_dir": config_dir,
-        "code": code,
-        "keys": first_keys,
-        "seconds": time.monotonic() - started,
-        "s3": s3,
-    }
+    code = _run_until(env, config_dir, lambda: _drained(stack, group))
+    keys = _keys(s3, bucket)
+    try:
+        yield {
+            "marker": marker,
+            "group": group,
+            "config_dir": config_dir,
+            "code": code,
+            "keys": keys,
+            "s3": s3,
+            "bucket": bucket,
+            "env": env,
+        }
+    finally:
+        for key in _keys(s3, bucket):
+            s3.delete_object(Bucket=bucket, Key=key)
+        s3.delete_bucket(Bucket=bucket)
 
 
-def _rows(landed: dict[str, Any], stack: Stack, table: str) -> list[dict[str, Any]]:
+def _rows(landed: dict[str, Any], table: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for key in sorted(landed["keys"]):
         match = KEY.match(key)
         if match and match["table"] == table:
-            rows.extend(_read(landed["s3"], stack.bucket, key).to_pylist())
+            rows.extend(_read(landed["s3"], landed["bucket"], key).to_pylist())
     return [r for r in rows if r["id"] in MINE]
 
 
@@ -217,7 +229,7 @@ def test_the_service_stopped_cleanly(landed: dict[str, Any]) -> None:
 
 
 def test_objects_follow_the_key_layout_and_carry_the_stream_schema(
-    stack: Stack, landed: dict[str, Any]
+    landed: dict[str, Any],
 ) -> None:
     registry = default_registry()
     bronze = [k for k in landed["keys"] if not k.startswith("dlq/") and KEY.match(k)]
@@ -226,18 +238,16 @@ def test_objects_follow_the_key_layout_and_carry_the_stream_schema(
     for key in bronze:
         match = KEY.match(key)
         assert match is not None
-        table = _read(landed["s3"], stack.bucket, key)
+        table = _read(landed["s3"], landed["bucket"], key)
         expected = bronze_schema(registry.model(match["table"]))
         assert [(f.name, f.type) for f in table.schema] == [(f.name, f.type) for f in expected]
         assert table["_op"].null_count == 0
         assert int(match["first"]) <= int(match["last"])
 
 
-def test_circuit_changes_land_with_the_delete_before_image(
-    stack: Stack, landed: dict[str, Any]
-) -> None:
+def test_circuit_changes_land_with_the_delete_before_image(landed: dict[str, Any]) -> None:
     rows = sorted(
-        (r for r in _rows(landed, stack, "circuits") if r["id"] == _id(8)), key=lambda r: r["_lsn"]
+        (r for r in _rows(landed, "circuits") if r["id"] == _id(8)), key=lambda r: r["_lsn"]
     )
     assert [r["_op"] for r in rows] == ["c", "u", "d"]
     assert [r["name"] for r in rows] == [
@@ -250,21 +260,21 @@ def test_circuit_changes_land_with_the_delete_before_image(
     assert rows[0]["created_at"] == datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def test_dates_land_as_dates(stack: Stack, landed: dict[str, Any]) -> None:
-    (driver,) = _rows(landed, stack, "drivers")
+def test_dates_land_as_dates(landed: dict[str, Any]) -> None:
+    (driver,) = _rows(landed, "drivers")
     assert driver["date_of_birth"] == date(1985, 3, 14)
-    (race,) = _rows(landed, stack, "rounds")
+    (race,) = _rows(landed, "rounds")
     assert race["race_date"] == date(2032, 3, 16)
 
 
-def test_points_land_as_exact_decimals(stack: Stack, landed: dict[str, Any]) -> None:
-    rows = sorted(_rows(landed, stack, "session_entries"), key=lambda r: r["_lsn"])
+def test_points_land_as_exact_decimals(landed: dict[str, Any]) -> None:
+    rows = sorted(_rows(landed, "session_entries"), key=lambda r: r["_lsn"])
     assert [r["points"] for r in rows] == [Decimal("12.50"), Decimal("25.00")]
     assert [r["_op"] for r in rows] == ["c", "u"]
 
 
 def test_garbage_is_quarantined_in_the_topic_and_in_bronze(
-    stack: Stack, landed: dict[str, Any], collect: Collect
+    landed: dict[str, Any], collect: Collect
 ) -> None:
     marker = landed["marker"]
     dead = collect(
@@ -277,13 +287,14 @@ def test_garbage_is_quarantined_in_the_topic_and_in_bronze(
     assert record["contract_version"] is None
     stored = [k for k in landed["keys"] if k.startswith("dlq/dt=")]
     payloads = [
-        p for k in stored for p in _read(landed["s3"], stack.bucket, k)["payload"].to_pylist()
+        p for k in stored for p in _read(landed["s3"], landed["bucket"], k)["payload"].to_pylist()
     ]
     assert marker in payloads
 
 
-@pytest.mark.usefixtures("landed")
-def test_bronze_is_readable_by_duckdb_with_hive_partitions(stack: Stack) -> None:
+def test_bronze_is_readable_by_duckdb_with_hive_partitions(
+    stack: Stack, landed: dict[str, Any]
+) -> None:
     con = duckdb.connect()
     con.execute("install httpfs")
     con.execute("load httpfs")
@@ -297,7 +308,7 @@ def test_bronze_is_readable_by_duckdb_with_hive_partitions(stack: Stack) -> None
         ],
     )
     count = con.execute(
-        f"select count(*) from read_parquet('s3://{stack.bucket}/circuits/*/*.parquet',"
+        f"select count(*) from read_parquet('s3://{landed['bucket']}/circuits/*/*.parquet',"
         " hive_partitioning=true) where name like 'Consumer Ring%'"
     ).fetchone()
     assert count == (4,)
@@ -310,12 +321,12 @@ def test_committed_offsets_equal_the_log_end(stack: Stack, landed: dict[str, Any
 
 
 def test_a_second_instance_in_the_same_group_writes_nothing_new(
-    stack: Stack, landed: dict[str, Any], collect: Collect
+    landed: dict[str, Any], collect: Collect
 ) -> None:
-    before = _keys(landed["s3"], stack.bucket)
+    before = _keys(landed["s3"], landed["bucket"])
     deadline = time.monotonic() + 4
-    code = _run_until(stack, landed["config_dir"], lambda: time.monotonic() > deadline)
+    code = _run_until(landed["env"], landed["config_dir"], lambda: time.monotonic() > deadline)
     assert code == 0
-    assert _keys(landed["s3"], stack.bucket) == before
+    assert _keys(landed["s3"], landed["bucket"]) == before
     dlq = collect(["vane.dlq"], bool, settle=1.0)
     assert sum(1 for m in dlq if landed["marker"] in (m.value or {}).get("payload", "")) == 1
