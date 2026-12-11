@@ -62,14 +62,19 @@ BAD_TEMPLATES = [
 def disguise(sql: str, choices: list[int]) -> str:
     """Vary case and spacing the way an attacker would, without changing the meaning."""
     out: list[str] = []
+    in_line_comment = False
     for index, part in enumerate(re.split(r"(\s+)", sql)):
         pick = choices[index % len(choices)]
-        if part.isspace() and out and out[-1].lstrip().startswith("--"):
-            out.append(part)  # the newline ends a line comment; replacing it would swallow the rest
+        if in_line_comment:
+            out.append(part)  # a comment's text and its ending newline must stay as they are
+            in_line_comment = "\n" not in part
+        elif part.startswith("--"):
+            out.append(part)
+            in_line_comment = True
         elif part.isspace():
             out.append((" ", "\n", "\t", " /* x */ ", "  ")[pick % 5])
-        elif "'" in part:
-            out.append(part)
+        elif "'" in part or not part.isascii():
+            out.append(part)  # str.lower() would fold e.g. the Kelvin sign into a plain k
         else:
             out.append((part, part.lower(), part.upper(), part.swapcase())[pick % 4])
     return "".join(out)
