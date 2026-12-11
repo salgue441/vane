@@ -21,6 +21,9 @@ dependencies = [
     "vane-snapshots",
 ]
 
+[project.scripts]
+vane-agent = "vane_agent.main:run"
+
 [tool.uv.sources]
 vane-config = { workspace = true }
 vane-models = { workspace = true }

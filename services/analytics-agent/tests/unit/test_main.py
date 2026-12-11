@@ -3,10 +3,10 @@ import shutil
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from vane_agent import main as cli
@@ -17,6 +17,9 @@ from vane_models.ports.chat import ChatModel
 from vane_models.providers import default_registry
 from vane_models.testing import ScriptedChatModel
 
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
 REPO = Path(__file__).resolve().parents[4]
 WINS = "SELECT count(*) AS wins FROM mart_race_results WHERE position = 1"
 QUESTION = {"question": "How many race wins are there?"}
@@ -24,7 +27,7 @@ QUESTION = {"question": "How many race wins are there?"}
 
 def scripted(section: ModelSection, _env: Environment) -> ChatModel:
     """A chat model whose query names the configured model, so a swap shows."""
-    sql = f"SELECT '{section.model}' AS model FROM dim_drivers LIMIT 1"
+    sql = f"SELECT '{section.model}' AS model FROM dim_drivers LIMIT 1"  # noqa: S608 - test names
     return ScriptedChatModel(responder=lambda _: json.dumps({"sql": sql}))
 
 
@@ -164,13 +167,13 @@ def test_serve_listens_where_it_is_told(env: dict[str, str]) -> None:
 
     code = cli.main(
         ["serve"],
-        env | {"VANE_AGENT_HOST": "0.0.0.0", "VANE_AGENT_PORT": "9999"},
+        env | {"VANE_AGENT_HOST": "10.1.2.3", "VANE_AGENT_PORT": "9999"},
         registry_factory=registry,
         server=lambda app, host, port: served.append((app, host, port)),
     )
 
     assert code == 0
-    assert [(host, port) for _, host, port in served] == [("0.0.0.0", 9999)]
+    assert [(host, port) for _, host, port in served] == [("10.1.2.3", 9999)]
 
 
 def test_serve_is_on_loopback_by_default(env: dict[str, str]) -> None:
@@ -219,7 +222,11 @@ def test_ask_talks_to_the_configured_url(
 @pytest.mark.parametrize(
     ("section", "variables", "expected"),
     [
-        ({"provider": "ollama", "model": "m"}, {"VANE_OLLAMA_URL": "http://host:1"}, "http://host:1"),
+        (
+            {"provider": "ollama", "model": "m"},
+            {"VANE_OLLAMA_URL": "http://host:1"},
+            "http://host:1",
+        ),
         (
             {"provider": "ollama", "model": "m", "base_url": "http://set:2"},
             {"VANE_OLLAMA_URL": "http://host:1"},
