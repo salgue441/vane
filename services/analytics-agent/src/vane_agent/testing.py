@@ -230,3 +230,23 @@ def _create(connection: duckdb.DuckDBPyConnection, model: _Model) -> None:
     connection.execute(f"CREATE TABLE main.{model.name} ({definition})")
     marks = ", ".join("?" for _ in model.columns)
     connection.executemany(f"INSERT INTO main.{model.name} VALUES ({marks})", list(model.rows))  # noqa: S608 - fixed names
+
+
+def read_sql_corpus(path: Path) -> list[str]:
+    """Read statements from a corpus file.
+
+    Statements are separated by a line holding only ``---``; blank statements
+    and statements that start with ``#`` are skipped, so cases can be added,
+    commented out and explained in the file itself.
+
+    Args:
+        path: The corpus file.
+
+    Returns:
+        The statements, whitespace around each stripped.
+
+    """
+    blocks = path.read_text(encoding="utf-8").split("\n---\n")
+    return [
+        block.strip() for block in blocks if block.strip() and not block.lstrip().startswith("#")
+    ]
