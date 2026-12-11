@@ -77,7 +77,9 @@ flowchart LR
 Three zones, each with one direction of data flow: operational (the replayer
 alone writes to Postgres), lakehouse (validate, land as Bronze, transform to
 Silver and Gold, publish a snapshot) and inference (the agent reads a snapshot,
-read-only).
+read-only). The eval harness does not copy what the stack published: it builds
+its own snapshot from the Jolpica dump with the same code, and runs the agent on
+it.
 
 ## Status
 
@@ -413,8 +415,9 @@ price under `models.prices`, what they cost; without a price the cost is `null`,
 not zero.
 
 Settings, the model choice (chat, embedder and the two question classifiers) and
-the glossary (`config/glossary.yaml`) are reloaded without a restart. `uv run vane-agent train` reports precision and
-recall of the two question classifiers.
+the glossary (`config/glossary.yaml`) are reloaded without a restart.
+`uv run vane-agent train` reports precision and recall of the two question
+classifiers.
 
 ## Benchmark
 
