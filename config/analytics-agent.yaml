@@ -13,6 +13,14 @@ models:
     timeout_seconds: 60
   retry:
     max_attempts: 2
+# The two models that screen a question: any vane-models classifier provider
+# (sklearn | rules). sklearn with no model file is trained from the labelled
+# examples when first needed.
+classifiers:
+  injection:
+    provider: sklearn
+  answerability:
+    provider: sklearn
 screen:
   max_question_chars: 500
   injection_threshold: 0.75     # classifier confidence that refuses a question

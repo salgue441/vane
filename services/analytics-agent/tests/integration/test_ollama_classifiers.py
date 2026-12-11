@@ -13,6 +13,7 @@ from vane_agent.adapters.trained_classifiers import NamedEmbedder, TrainedClassi
 from vane_models.adapters.http import JsonHttp
 from vane_models.adapters.ollama_embedder import OllamaEmbedder
 from vane_models.ports.classifier import TextClassifier
+from vane_models.providers import default_registry
 
 pytestmark = pytest.mark.ollama
 
@@ -37,7 +38,7 @@ def answerability(tmp_path_factory: pytest.TempPathFactory) -> TextClassifier:
         f"ollama/{MODEL}",
     )
     models = tmp_path_factory.mktemp("models")
-    return TrainedClassifiers(TRAINING, models).answerability(embedder)
+    return TrainedClassifiers(TRAINING, models, default_registry()).answerability(embedder)
 
 
 def refused(classifier: TextClassifier, question: str) -> bool:

@@ -14,9 +14,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Self
 
 import uvicorn
 from fastapi import FastAPI
+from pydantic import model_validator
 
 from vane_agent.adapters.checkpoints import open_checkpointer
 from vane_agent.adapters.cli_client import ask
@@ -165,8 +167,36 @@ class _Both:
             store.reload()
 
 
-def _settings_store(environment: ProcessEnvironment) -> SettingsStore[AgentSettings]:
-    return SettingsStore(AgentSettings, YamlFileSource(environment.config_dir / _SETTINGS_NAME))
+def _checked_against(registry: ProviderRegistry) -> type[AgentSettings]:
+    """Return settings that refuse a classifier provider the registry does not have."""
+
+    class RegisteredAgentSettings(AgentSettings):
+        @model_validator(mode="after")
+        def _classifiers_are_registered(self) -> Self:
+            known = registry.classifier_names()
+            for section in self.classifiers.by_task().values():
+                if section.provider not in known:
+                    raise ValueError(
+                        f"unknown classifier provider {section.provider!r}; registered: {known}"
+                    )
+            return self
+
+    return RegisteredAgentSettings
+
+
+def _settings_store(
+    environment: ProcessEnvironment, registry: ProviderRegistry
+) -> SettingsStore[AgentSettings]:
+    path = environment.config_dir / _SETTINGS_NAME
+    return SettingsStore(_checked_against(registry), YamlFileSource(path))
+
+
+def _classifiers(
+    environment: ProcessEnvironment, env: Mapping[str, str], registry: ProviderRegistry
+) -> TrainedClassifiers:
+    return TrainedClassifiers(
+        environment.training_dir, environment.state_dir / "models", registry, env
+    )
 
 
 @contextmanager
@@ -181,7 +211,7 @@ def open_runtime(
         InvalidSettingsError: The settings or the glossary cannot be loaded.
 
     """
-    settings = _settings_store(environment)
+    settings = _settings_store(environment, registry)
     glossary = SettingsStore(Glossary, YamlFileSource(environment.config_dir / _GLOSSARY_NAME))
     models = _Models(registry, env)
     chat = SwappableChatModel(models.chat(settings.current().models))
@@ -191,7 +221,7 @@ def open_runtime(
         bind_embedder_to_store(settings, embedder, models.embedder, select=lambda s: s.models),
     )
     snapshots = DirectorySnapshots(environment.snapshot_dir)
-    classifiers = TrainedClassifiers(environment.training_dir, environment.state_dir / "models")
+    classifiers = _classifiers(environment, env, registry)
     index_cache = SchemaIndexCache()
     slots = threading.BoundedSemaphore(settings.current().query.max_concurrent)
     checkpointer = open_checkpointer(environment.state_dir / "checkpoints.sqlite")
@@ -212,7 +242,7 @@ def open_runtime(
             # question must not change the model it is talking to.
             chat=chat.current,
             embedder=embedder.current,
-            classifiers=classifiers,
+            classifiers=classifiers.selecting(current.classifiers.by_task()),
             snapshots=snapshots,
             engine=IsolatedQueryEngine(limits, slots=slots),
             index_cache=index_cache,
@@ -304,10 +334,10 @@ class _Reload:
 
 def _warm_up(runtime: Runtime) -> None:
     """Train missing classifiers now, not during the first question."""
-    embedder = runtime.pin().embedder
+    deps = runtime.pin()
     try:
-        runtime.classifiers.injection(embedder)
-        runtime.classifiers.answerability(embedder)
+        deps.classifiers.injection(deps.embedder)
+        deps.classifiers.answerability(deps.embedder)
     except ModelError as error:
         logger.warning(
             "the classifiers are not ready (%s); they are trained on the first question", error
@@ -317,8 +347,9 @@ def _warm_up(runtime: Runtime) -> None:
 def _train(
     environment: ProcessEnvironment, env: Mapping[str, str], registry: ProviderRegistry
 ) -> int:
-    embedder = _Models(registry, env).embedder(_settings_store(environment).current().models)
-    classifiers = TrainedClassifiers(environment.training_dir, environment.state_dir / "models")
+    settings = _settings_store(environment, registry).current()
+    embedder = _Models(registry, env).embedder(settings.models)
+    classifiers = _classifiers(environment, env, registry)
     print(f"embedding model: {embedder.name}")
     for task in TASKS:
         print(classifiers.train(task, embedder))

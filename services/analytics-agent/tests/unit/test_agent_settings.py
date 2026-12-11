@@ -46,8 +46,15 @@ def test_only_the_models_have_to_be_configured() -> None:
         {"screen": {"injection_threshold": 1.5}},
         {"screen": {"injection_patterns": ["("]}},
         {"typo": 1},
+        {"classifiers": {"typo": {"provider": "rules"}}},
     ],
 )
 def test_nonsense_is_refused(broken: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         AgentSettings.model_validate({"models": MODELS} | broken)
+
+
+def test_the_classifiers_are_sklearn_models_unless_configured() -> None:
+    for settings in (shipped(), AgentSettings.model_validate({"models": MODELS})):
+        for section in (settings.classifiers.injection, settings.classifiers.answerability):
+            assert (section.provider, section.model) == ("sklearn", "")

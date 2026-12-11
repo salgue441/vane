@@ -11,7 +11,7 @@ from pydantic import Field, field_validator, model_validator
 
 from vane_agent.domain.screening import DEFAULT_INJECTION_PATTERNS
 from vane_config.domain.settings import Settings
-from vane_models.app.settings import ModelsSettings
+from vane_models.app.settings import ModelSection, ModelsSettings
 
 _Probability = Annotated[float, Field(ge=0, le=1)]
 
@@ -40,6 +40,26 @@ class ScreenSettings(Settings):
             except re.error as error:
                 raise ValueError(f"invalid pattern: {error}") from error
         return patterns
+
+
+class ClassifiersSettings(Settings):
+    """Which model screens for each thing; any ``vane_models`` classifier.
+
+    ``sklearn`` with no ``model`` is trained from the labelled examples; with
+    one, that file is loaded.
+
+    Attributes:
+        injection: Labels a question ``injection`` or ``benign``.
+        answerability: Labels it ``answerable``, ``ambiguous`` or ``unanswerable``.
+
+    """
+
+    injection: ModelSection = ModelSection(provider="sklearn")
+    answerability: ModelSection = ModelSection(provider="sklearn")
+
+    def by_task(self) -> dict[str, ModelSection]:
+        """Return the sections keyed by task name."""
+        return {"injection": self.injection, "answerability": self.answerability}
 
 
 class AmbiguitySettings(Settings):
@@ -130,6 +150,7 @@ class AgentSettings(Settings):
     """The whole settings file."""
 
     models: ModelsSettings
+    classifiers: ClassifiersSettings = Field(default_factory=ClassifiersSettings)
     screen: ScreenSettings = Field(default_factory=ScreenSettings)
     ambiguity: AmbiguitySettings = Field(default_factory=AmbiguitySettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)

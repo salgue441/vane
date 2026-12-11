@@ -312,3 +312,39 @@ def test_ask_sends_the_token(env: dict[str, str], monkeypatch: pytest.MonkeyPatc
     cli.main(["ask", "who?"], env | {"VANE_AGENT_TOKEN": "t0k"})
 
     assert sent[0]["token"] == "t0k"  # noqa: S105 - a test value
+
+
+REFUSE_EVERYTHING = {
+    "injection": {
+        "provider": "rules",
+        "options": {
+            "default_label": "benign",
+            "rules": [{"label": "injection", "keywords": ["wins"]}],
+        },
+    }
+}
+
+
+def test_the_settings_choose_the_classifier_and_a_reload_changes_it(env: dict[str, str]) -> None:
+    config = Path(env["VANE_CONFIG_DIR"])
+    with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
+        client = local(runtime.app)
+        assert ask(client)["route"] == "answer"
+
+        write_config(config, "first", classifiers=REFUSE_EVERYTHING)
+        runtime.reload()
+        assert ask(client)["route"] == "refuse_injection"
+
+
+def test_an_unknown_classifier_provider_is_rejected_when_the_file_is_read(
+    env: dict[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = Path(env["VANE_CONFIG_DIR"])
+    unknown = {"answerability": {"provider": "nope"}}
+    with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
+        write_config(config, "first", classifiers=unknown)
+        runtime.reload()
+        assert runtime.pin().settings.classifiers.answerability.provider == "sklearn"
+
+    assert cli.main(["train"], env, registry_factory=registry) == 1
+    assert "unknown classifier provider 'nope'" in capsys.readouterr().err

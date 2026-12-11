@@ -1,19 +1,24 @@
-"""``Classifiers`` backed by logistic-regression models kept on disk.
+"""``Classifiers`` built by the model registry, trained here when need be.
 
-A model is trained from the labelled examples the first time it is needed and
-saved under a name that includes the embedding model and a digest of the
-examples, so changing either trains a new one.
+Each task's provider comes from the settings. The default, ``sklearn`` with no
+model file, is a logistic regression trained from the labelled examples the
+first time it is needed and saved under a name that includes the embedding model
+and a digest of the examples, so changing either trains a new one. Any other
+section is handed to the registry as it is.
 """
 
+import copy
 import hashlib
 import logging
 import re
 import threading
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from vane_agent.app.training import format_report, read_examples, score, split
 from vane_models.adapters.sklearn_classifier import SklearnTextClassifier
+from vane_models.app.registry import Environment, ProviderRegistry
+from vane_models.app.settings import ModelSection
 from vane_models.domain.embedding import Embedding
 from vane_models.ports.classifier import TextClassifier
 from vane_models.ports.embedder import Embedder
@@ -21,6 +26,7 @@ from vane_models.ports.embedder import Embedder
 logger = logging.getLogger(__name__)
 
 _REGULARISATION = 0.1
+_TRAINABLE = ModelSection(provider="sklearn")
 
 
 class NamedEmbedder:
@@ -46,14 +52,40 @@ class NamedEmbedder:
 
 
 class TrainedClassifiers:
-    """Loads, or trains and saves, the injection and answerability classifiers."""
+    """The injection and answerability classifiers the settings select."""
 
-    def __init__(self, training_dir: Path, models_dir: Path) -> None:
-        """Train from ``training_dir`` and keep models in ``models_dir``."""
+    def __init__(
+        self,
+        training_dir: Path,
+        models_dir: Path,
+        registry: ProviderRegistry,
+        env: Environment | None = None,
+    ) -> None:
+        """Train from ``training_dir`` and keep models in ``models_dir``.
+
+        Args:
+            training_dir: Labelled examples, one file per task.
+            models_dir: Where trained models are saved.
+            registry: Builds the classifiers.
+            env: Environment variables handed to the providers.
+
+        """
         self._training_dir = training_dir
         self._models_dir = models_dir
+        self._registry = registry
+        self._env = dict(env or {})
+        self._sections: Mapping[str, ModelSection] = {}
         self._lock = threading.Lock()
-        self._loaded: dict[Path, tuple[Embedder, TextClassifier]] = {}
+        self._loaded: dict[tuple[str, str], tuple[Embedder, TextClassifier]] = {}
+
+    def selecting(self, sections: Mapping[str, ModelSection]) -> "TrainedClassifiers":
+        """Return a view using ``sections`` per task, sharing the loaded models.
+
+        A task without a section gets the trained model.
+        """
+        view = copy.copy(self)
+        view._sections = dict(sections)
+        return view
 
     def injection(self, embedder: Embedder) -> TextClassifier:
         """Return the injection classifier for ``embedder``."""
@@ -82,23 +114,29 @@ class TrainedClassifiers:
         path.parent.mkdir(parents=True, exist_ok=True)
         final.save(path)
         with self._lock:
-            self._loaded[path] = (embedder, final)
+            self._loaded.clear()
         return report
 
     def _get(self, task: str, embedder: Embedder) -> TextClassifier:
-        path = self._path(task, embedder)
+        section = self._sections.get(task, _TRAINABLE)
+        trained_here = section.provider == _TRAINABLE.provider and not section.model
+        if trained_here:
+            section = section.model_copy(update={"model": str(self._path(task, embedder))})
+        key = (task, section.model_dump_json())
         with self._lock:
-            held = self._loaded.get(path)
+            held = self._loaded.get(key)
         if held is not None and held[0] is embedder:
             return held[1]
         try:
-            model: TextClassifier = SklearnTextClassifier.load(path, embedder)
+            model = self._registry.create_classifier(section, self._env, embedder)
         except ValueError:
+            if not trained_here:
+                raise
             logger.info("training the %s classifier", task)
             logger.info(self.train(task, embedder))
             return self._get(task, embedder)
         with self._lock:
-            self._loaded[path] = (embedder, model)
+            self._loaded[key] = (embedder, model)
         return model
 
     def _data(self, task: str) -> Path:
