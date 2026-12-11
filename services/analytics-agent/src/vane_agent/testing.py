@@ -11,11 +11,15 @@ import os
 import signal
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
+from vane_models.domain.classification import Classification
+from vane_models.ports.classifier import TextClassifier
+from vane_models.ports.embedder import Embedder
 from vane_snapshots import SnapshotRef, snapshot_ref
 
 GOLD_RUN_ID = "20261211T100000000000Z-aaaaaa"
@@ -233,6 +237,65 @@ def _create(connection: duckdb.DuckDBPyConnection, model: _Model) -> None:
     connection.execute(f"CREATE TABLE main.{model.name} ({definition})")
     marks = ", ".join("?" for _ in model.columns)
     connection.executemany(f"INSERT INTO main.{model.name} VALUES ({marks})", list(model.rows))  # noqa: S608 - fixed names
+
+
+class StubClassifier:
+    """A ``TextClassifier`` that says what a test tells it to."""
+
+    def __init__(self, default: str, labels: tuple[str, ...]) -> None:
+        """Answer ``default`` with certainty unless told otherwise."""
+        self._default = default
+        self._labels = labels
+        self._answers: dict[str, tuple[str, float]] = {}
+        self.seen: list[str] = []
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        """Every label."""
+        return self._labels
+
+    def answer(self, text: str, label: str, confidence: float) -> None:
+        """Classify ``text`` as ``label`` from now on."""
+        self._answers[text] = (label, confidence)
+
+    def classify(self, text: str) -> Classification:
+        """Return the prepared label of ``text``."""
+        self.seen.append(text)
+        label, confidence = self._answers.get(text, (self._default, 1.0))
+        return Classification(label, confidence, {label: confidence})
+
+
+@dataclass(frozen=True, slots=True)
+class StubClassifiers:
+    """The agent's two classifiers, both stubs."""
+
+    injection_stub: TextClassifier
+    answerability_stub: TextClassifier
+
+    def injection(self, embedder: Embedder) -> TextClassifier:  # noqa: ARG002 - port signature
+        """Return the injection stub."""
+        return self.injection_stub
+
+    def answerability(self, embedder: Embedder) -> TextClassifier:  # noqa: ARG002 - port signature
+        """Return the answerability stub."""
+        return self.answerability_stub
+
+
+def write_health(directory: Path, *, finished_at: datetime, failed: bool = False) -> None:
+    """Write a ``health.json`` whose last publish finished at ``finished_at``."""
+    stamp = finished_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    document = {
+        "last_attempt": {
+            "run_id": GOLD_RUN_ID,
+            "status": "failed" if failed else "success",
+            "finished_at": stamp,
+            "error": "build failed" if failed else None,
+        },
+        "last_success": {"run_id": GOLD_RUN_ID, "finished_at": stamp},
+        "row_counts": {model.name: len(model.rows) for model in _MODELS},
+        "dlq_counts": {},
+    }
+    (directory / "health.json").write_text(json.dumps(document), encoding="utf-8")
 
 
 def stuck_worker(connection: object, job: object) -> None:  # noqa: ARG001 - a worker's signature
