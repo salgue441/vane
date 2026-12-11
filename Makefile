@@ -1,7 +1,22 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama check clean up down logs ps nuke data dbt-build dbt-test dbt-docs
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama check clean build up down logs ps nuke data replay-status check-data dbt-build dbt-test dbt-docs
 
-COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
+# The pipeline-runner image needs the dbt project, so its profile is enabled
+# only when warehouse/ exists.
+PROFILES = --profile core $(if $(wildcard warehouse/dbt_project.yml),--profile pipeline)
+COMPOSE = docker compose --env-file .env -f infra/compose.yaml $(PROFILES)
+
+# `make up FIXTURE=1` replays the committed fixture weekend instead of the
+# downloaded dump. The runner container runs as the host user so the snapshot
+# directory is shared without permission surprises.
+SNAPSHOT_DIR ?= var/snapshots
+DATA_DIR ?= data
+export VANE_DATA_HOST_DIR := $(abspath $(DATA_DIR))
+export VANE_UID := $(shell id -u)
+export VANE_GID := $(shell id -g)
+ifneq ($(FIXTURE),)
+export VANE_REPLAYER_DUMP_DIR := /fixture
+endif
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -41,8 +56,22 @@ test-ollama: ## Run the tests that need a local Ollama runtime (skip if absent)
 
 check: lint typecheck arch test ## Everything CI runs
 
-up: .env ## Start the core stack and wait until it is healthy
-	$(COMPOSE) up -d --wait
+check-data:
+	@if [ -z "$(FIXTURE)" ] && ! grep -qs '^VANE_REPLAYER_DUMP_DIR=.' .env \
+	    && ! ls $(DATA_DIR)/jolpica/*/formula_one_round.csv >/dev/null 2>&1; then \
+		echo "make up: no dump under $(DATA_DIR)/jolpica. Run 'make data' first, or 'make up FIXTURE=1' to replay the committed fixture weekend." >&2; \
+		exit 1; \
+	fi
+
+build: .env ## Build the service images
+	$(COMPOSE) build
+
+up: .env check-data ## Build images, start the stack and wait until it is healthy (FIXTURE=1: fixture data)
+	mkdir -p $(SNAPSHOT_DIR)
+	$(COMPOSE) up -d --build --wait --wait-timeout 600
+
+replay-status: .env ## Show replay progress, row counts and the current snapshot
+	@COMPOSE="$(COMPOSE)" SNAPSHOT_DIR="$(SNAPSHOT_DIR)" infra/scripts/replay-status.sh
 
 down: .env ## Stop the core stack, keeping data
 	$(COMPOSE) down
