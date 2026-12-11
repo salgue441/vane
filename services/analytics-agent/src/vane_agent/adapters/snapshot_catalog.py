@@ -3,8 +3,7 @@
 import json
 from collections import defaultdict
 
-import duckdb
-
+from vane_agent.adapters.duckdb_sandbox import open_sandbox_connection
 from vane_agent.domain.catalog import Catalog
 from vane_snapshots import SnapshotRef
 
@@ -49,9 +48,7 @@ def _read_manifest(snapshot: SnapshotRef) -> dict[str, object]:
 
 
 def _column_types(snapshot: SnapshotRef) -> dict[str, list[tuple[str, str]]]:
-    connection = duckdb.connect(
-        str(snapshot.database_path), read_only=True, config={"enable_external_access": False}
-    )
+    connection = open_sandbox_connection(snapshot.database_path, memory_limit="256MB", threads=1)
     try:
         rows = connection.execute(_COLUMNS).fetchall()
     finally:
