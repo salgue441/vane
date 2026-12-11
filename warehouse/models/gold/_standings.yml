@@ -1,0 +1,156 @@
+version: 2
+
+models:
+  - name: mart_driver_standings
+    description: >
+      Drivers' championship standings after every race, computed from
+      mart_race_results: one row per driver per season per round, giving the
+      cumulative totals up to and including that round. points are cumulative
+      race and sprint points ("Points" in the glossary: points as awarded in
+      the source, race and sprint combined). wins and podiums count Grand
+      Prix races only, never sprints. championship_position ranks the drivers
+      of that round by points, then by countback: most wins, then most second
+      places, then most third places and so on down to tenth places, using
+      Grand Prix finishing positions; drivers still level share a position.
+      A driver appears from the first round in which they started or scored
+      and in every later round of the season, including rounds they missed.
+      For the standings at the end of a season take the last round of that
+      season (highest round_number with a row). Caution: the points are the
+      plain sum of points scored. Seasons up to 1990 counted only each
+      driver's best results towards the championship ("dropped scores"), so
+      points here can exceed the official championship points for those
+      seasons; the reconciliation test lists them.
+    meta:
+      grain: one row per driver per season per round (cumulative after that round)
+      primary_key: [race_id, driver_id]
+      join_keys:
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [race_id, driver_id]
+    columns:
+      - name: race_id
+        description: Round after which the standing is taken. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: season_year
+        description: Championship season, a calendar year such as 2024.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix after which the standing is taken.
+      - name: race_date
+        description: Date of that Grand Prix.
+      - name: driver_id
+        description: Driver. Join to dim_drivers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: Full name of the driver.
+      - name: driver_code
+        description: Three-letter code of the driver. Null for old drivers.
+      - name: team_id
+        description: Team the driver most recently drove for up to and including this round. Join to dim_teams.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of that team.
+      - name: points
+        description: Cumulative championship points of the driver in the season up to and including this round, race and sprint combined.
+        data_tests: [not_null]
+      - name: wins
+        description: Cumulative number of Grand Prix race wins in the season up to and including this round. Sprints are not counted.
+        data_tests: [not_null]
+      - name: podiums
+        description: Cumulative number of Grand Prix podium finishes (1st to 3rd) in the season up to and including this round. Sprints are not counted.
+        data_tests: [not_null]
+      - name: championship_position
+        description: Rank in the drivers' championship after this round, 1 is the leader. Ties after the countback share a position.
+        data_tests: [not_null]
+
+  - name: mart_team_standings
+    description: >
+      Constructors' (teams') championship standings after every race,
+      computed from mart_race_results: one row per team per season per round
+      with cumulative totals up to and including that round. points are the
+      sum of the points of all the team's cars, race and sprint combined.
+      wins is the number of Grand Prix races won by a car of the team (one
+      per race, even for a shared car); podiums is the number of podium
+      finishes of the team's cars in Grand Prix races (two cars on the
+      podium count twice); sprints are not counted. championship_position
+      ranks the teams of that round by points, then by countback on finishing
+      positions of all the team's cars (most first places, then second
+      places, and so on to tenth); level teams share a position. A team
+      appears from the first round in which it started or scored. Caution:
+      the points are the plain sum. In 1958-1978 only the best-placed car of
+      a team scored for the constructors' championship, in 2007 McLaren was
+      excluded from the championship and in 2020 Racing Point had 15 points
+      deducted, so official points differ from these in those seasons; the
+      reconciliation test lists them.
+    meta:
+      grain: one row per team per season per round (cumulative after that round)
+      primary_key: [race_id, team_id]
+      join_keys:
+        race_id: dim_races.race_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [race_id, team_id]
+    columns:
+      - name: race_id
+        description: Round after which the standing is taken. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: season_year
+        description: Championship season, a calendar year such as 2024.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix after which the standing is taken.
+      - name: race_date
+        description: Date of that Grand Prix.
+      - name: team_id
+        description: Team. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team.
+      - name: points
+        description: Cumulative constructors' points of the team in the season up to and including this round, race and sprint combined, all cars.
+        data_tests: [not_null]
+      - name: wins
+        description: Cumulative number of Grand Prix races won by the team in the season up to and including this round. Sprints are not counted.
+        data_tests: [not_null]
+      - name: podiums
+        description: Cumulative number of Grand Prix podium finishes of the team's cars (1st to 3rd) in the season up to and including this round. Sprints are not counted.
+        data_tests: [not_null]
+      - name: championship_position
+        description: Rank in the constructors' championship after this round, 1 is the leader. Ties after the countback share a position.
+        data_tests: [not_null]
