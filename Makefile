@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint typecheck arch test test-unit check clean up down logs ps nuke data
+.PHONY: help install format lint typecheck arch test test-unit test-ollama check clean up down logs ps nuke data
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
@@ -31,6 +31,9 @@ test: ## Run all tests with the coverage gate
 
 test-unit: ## Run fast tests only
 	uv run pytest -m "not integration and not ollama"
+
+test-ollama: ## Run the tests that need a local Ollama runtime (skip if absent)
+	uv run pytest -m ollama --no-cov -v
 
 check: lint typecheck arch test ## Everything CI runs
 
