@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from vane_runner import main as cli
-from vane_runner.snapshots import list_snapshots, resolve_current
+from vane_snapshots import list_snapshots, resolve_current
 
 pytestmark = pytest.mark.integration
 

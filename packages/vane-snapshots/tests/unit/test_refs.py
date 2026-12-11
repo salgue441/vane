@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from vane_runner.snapshots import (
+from vane_snapshots.refs import (
     SnapshotError,
     SnapshotRef,
     list_snapshots,

@@ -7,8 +7,8 @@ import pytest
 from vane_runner.adapters.atomic import atomic_write_text
 from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 from vane_runner.domain.errors import PublishError
-from vane_runner.snapshots import resolve_current
 from vane_runner.testing import make_work_database
+from vane_snapshots import resolve_current
 
 pytestmark = pytest.mark.integration
 

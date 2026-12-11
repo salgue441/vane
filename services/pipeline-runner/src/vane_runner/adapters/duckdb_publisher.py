@@ -11,7 +11,7 @@ from vane_runner.adapters.atomic import atomic_write_bytes, atomic_write_text, f
 from vane_runner.adapters.pruning import prune_snapshots
 from vane_runner.domain.errors import PublishError
 from vane_runner.domain.gold import GoldModel, gold_models
-from vane_runner.snapshots import CURRENT_NAME, snapshot_ref
+from vane_snapshots import CURRENT_NAME, snapshot_ref
 
 _SNAPSHOT_ALIAS = "vane_snapshot_out"
 

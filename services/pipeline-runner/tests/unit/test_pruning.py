@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from vane_runner.adapters.pruning import prune_snapshots
-from vane_runner.snapshots import list_snapshots
+from vane_snapshots import list_snapshots
 
 IDS = [f"20261210T1{n}0000000000Z-{n:06x}" for n in range(6)]
 

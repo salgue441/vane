@@ -2,8 +2,9 @@ import re
 from datetime import UTC, timedelta
 
 from vane_runner.adapters.system_time import SystemClock, TimestampRunIds
-from vane_runner.domain.run_id import RUN_ID_PATTERN, run_id_time
+from vane_runner.domain.run_id import run_id_time
 from vane_runner.testing import FakeClock
+from vane_snapshots import RUN_ID_PATTERN
 
 
 def test_the_system_clock_reports_aware_utc_time() -> None:

@@ -6,8 +6,8 @@ import pytest
 
 from vane_runner.adapters.duckdb_publisher import DuckDbPublisher
 from vane_runner.domain.run_id import format_run_id
-from vane_runner.snapshots import SnapshotError, resolve_current
 from vane_runner.testing import FakeClock, make_work_database
+from vane_snapshots import SnapshotError, resolve_current
 
 pytestmark = pytest.mark.integration
 

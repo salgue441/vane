@@ -4,7 +4,7 @@ import contextlib
 import logging
 from pathlib import Path
 
-from vane_runner.snapshots import SnapshotError, list_snapshots, resolve_current
+from vane_snapshots import SnapshotError, list_snapshots, resolve_current
 
 logger = logging.getLogger(__name__)
 

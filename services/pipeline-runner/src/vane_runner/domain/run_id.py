@@ -1,9 +1,7 @@
 """Run identifiers: a UTC timestamp that sorts chronologically, plus a random token."""
 
-import re
 from datetime import UTC, datetime
 
-RUN_ID_PATTERN = re.compile(r"\d{8}T\d{12}Z-[0-9a-f]{6}")
 _TIME_FORMAT = "%Y%m%dT%H%M%S%fZ"
 
 

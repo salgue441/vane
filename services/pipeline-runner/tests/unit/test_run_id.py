@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from vane_runner.domain.run_id import RUN_ID_PATTERN, format_run_id, run_id_time
+from vane_runner.domain.run_id import format_run_id, run_id_time
+from vane_snapshots import RUN_ID_PATTERN
 
 
 def test_run_id_is_a_utc_timestamp_and_a_hex_token() -> None:

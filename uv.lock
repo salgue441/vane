@@ -15,6 +15,7 @@ members = [
     "vane-models",
     "vane-replayer",
     "vane-runner",
+    "vane-snapshots",
 ]
 
 [[package]]
@@ -3028,6 +3029,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "vane-config" },
     { name = "vane-models" },
+    { name = "vane-snapshots" },
 ]
 
 [package.metadata]
@@ -3040,7 +3042,13 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "vane-config", editable = "packages/vane-config" },
     { name = "vane-models", editable = "packages/vane-models" },
+    { name = "vane-snapshots", editable = "packages/vane-snapshots" },
 ]
+
+[[package]]
+name = "vane-snapshots"
+version = "0.1.0"
+source = { editable = "packages/vane-snapshots" }
 
 [[package]]
 name = "virtualenv"

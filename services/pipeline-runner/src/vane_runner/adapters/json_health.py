@@ -6,7 +6,7 @@ from pathlib import Path
 
 from vane_runner.adapters.atomic import atomic_write_text
 from vane_runner.domain.health import Health, health_from_json, health_to_json
-from vane_runner.snapshots import HEALTH_NAME
+from vane_snapshots import HEALTH_NAME
 
 logger = logging.getLogger(__name__)
 

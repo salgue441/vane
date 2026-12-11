@@ -1,18 +1,19 @@
 """Where published Gold snapshots live and how a reader finds the current one.
 
 This module is pure file-name and pointer logic with no dbt or DuckDB import,
-so any reader of the snapshot directory can use it.
+so any reader of the snapshot directory can use it. A run id is
+``YYYYMMDDTHHMMSSffffffZ-<6 hex>``, which sorts chronologically as a string.
 
 Layout of ``VANE_SNAPSHOT_DIR``: ``gold-<run_id>.duckdb``,
 ``manifest-<run_id>.json``, ``CURRENT`` (the run id, replaced atomically) and
 ``health.json``.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from vane_runner.domain.run_id import RUN_ID_PATTERN
-
+RUN_ID_PATTERN = re.compile(r"\d{8}T\d{12}Z-[0-9a-f]{6}")
 CURRENT_NAME = "CURRENT"
 HEALTH_NAME = "health.json"
 _DATABASE_PREFIX = "gold-"
