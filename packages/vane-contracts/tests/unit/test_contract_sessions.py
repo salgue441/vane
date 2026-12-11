@@ -96,9 +96,7 @@ def test_naive_start_time_is_rejected(make_payload: Build, validate: Validate) -
     assert result.reason is ViolationReason.INVALID_VALUE
 
 
-def test_number_zero_marks_an_unnumbered_session(
-    make_payload: Build, validate: Validate
-) -> None:
+def test_number_zero_marks_an_unnumbered_session(make_payload: Build, validate: Validate) -> None:
     assert isinstance(validate("sessions", make_payload("sessions", number=0)), Valid)
 
 

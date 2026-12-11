@@ -46,7 +46,9 @@ def test_resolve_current_in_a_missing_directory_fails(tmp_path: Path) -> None:
         resolve_current(tmp_path / "absent")
 
 
-@pytest.mark.parametrize("content", ["", "../../etc/passwd", "latest", "20261210T100000000000Z-AAAAAA"])
+@pytest.mark.parametrize(
+    "content", ["", "../../etc/passwd", "latest", "20261210T100000000000Z-AAAAAA"]
+)
 def test_resolve_current_rejects_a_malformed_pointer(tmp_path: Path, content: str) -> None:
     (tmp_path / "CURRENT").write_text(content)
 
