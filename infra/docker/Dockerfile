@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.20
 # One image recipe for every Vane service. The build context is the repository
 # root and SERVICE names the workspace package to install:
 #
