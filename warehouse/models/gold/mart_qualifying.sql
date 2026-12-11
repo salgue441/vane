@@ -25,7 +25,7 @@ aggregate_sessions as (
         sessions.type = 'QA'
         and not sessions.is_deleted
         and not entries.is_deleted
-        and sessions.round_id not in (select race_id from knockout)
+        and sessions.round_id not in (select knockout.race_id from knockout)
     group by sessions.round_id, sessions.id, entries.driver_id, entries.team_id
 
 ),
@@ -105,8 +105,8 @@ single_session as (
         sessions.type = 'QB'
         and not sessions.is_deleted
         and not entries.is_deleted
-        and sessions.round_id not in (select race_id from knockout)
-        and sessions.round_id not in (select race_id from aggregate_sessions)
+        and sessions.round_id not in (select knockout.race_id from knockout)
+        and sessions.round_id not in (select aggregate_sessions.race_id from aggregate_sessions)
     group by sessions.round_id, entries.driver_id, entries.team_id
 
 ),
