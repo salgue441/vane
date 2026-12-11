@@ -1,0 +1,188 @@
+version: 2
+
+models:
+  - name: mart_race_results
+    description: >
+      Results of race sessions: one row per driver entry in a Grand Prix race
+      (session_type R) or sprint race (session_type SR). Denormalised with the
+      driver, team and race labels so common questions need no joins. Wins and
+      podiums are only counted for Grand Prix races (is_win and is_podium are
+      false in sprints); a sprint is a separate session type, flagged by
+      is_sprint. points are the points awarded for that session only. To get
+      points for a whole weekend, sum points over both session types of the
+      race_id; for season totals use mart_driver_standings. For official
+      results use rows where is_final is true. Filter on session_type = 'R'
+      for a question about "the race" or "wins", unless the question mentions
+      sprints.
+    meta:
+      grain: one row per driver entry per race session (R or SR)
+      primary_key: result_id
+      join_keys:
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+        circuit_id: dim_circuits.circuit_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_id]
+    columns:
+      - name: result_id
+        description: Unique identifier of the entry (UUID); one driver in one race or sprint session.
+        data_tests: [not_null, unique]
+      - name: race_id
+        description: Round (race weekend) the session belongs to. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: session_id
+        description: Identifier of the race or sprint session (UUID).
+        data_tests: [not_null]
+      - name: session_type
+        description: "Kind of session: R is the Grand Prix race, SR is the sprint race."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [R, SR]
+      - name: is_sprint
+        description: True for sprint race sessions (SR), false for the Grand Prix race (R).
+        data_tests: [not_null]
+      - name: season_year
+        description: Championship season, a calendar year such as 2024.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix, such as Chinese Grand Prix.
+      - name: race_date
+        description: Date of the Grand Prix race (Sunday), also for the sprint of that weekend.
+      - name: circuit_id
+        description: Circuit of the race. Join to dim_circuits.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_circuits')
+                field: circuit_id
+      - name: circuit_name
+        description: Name of the circuit.
+      - name: driver_id
+        description: Driver of the entry. Join to dim_drivers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: Full name of the driver, such as Max Verstappen.
+      - name: driver_code
+        description: Three-letter code of the driver, such as VER. Null for old drivers.
+      - name: team_id
+        description: Team the driver represented in this session. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team the driver represented in this session.
+      - name: car_number
+        description: Car number used in the session. Null when not recorded.
+      - name: grid_position
+        description: >
+          Starting grid slot, where 1 is pole position. 0 means the driver
+          started from the pit lane. Null when the starting position is not
+          recorded. The grid can differ from the qualifying result because of
+          penalties.
+      - name: is_pit_lane_start
+        description: True when the driver started from the pit lane (grid_position is 0).
+        data_tests: [not_null]
+      - name: finish_position
+        description: >
+          Final classification position in the session; 1 is the winner.
+          Entries that did not finish usually still have a position (ordered
+          by distance covered). Null when the source has no position, such as
+          some disqualified drivers, or while the session is still running.
+      - name: positions_gained
+        description: >
+          grid_position minus finish_position: positive means the driver
+          gained places, negative means lost places. Null when grid_position
+          or finish_position is null, and null for pit-lane starts (grid
+          position 0).
+      - name: result_status
+        description: >
+          How the entry ended: finished (completed the distance), lapped
+          (finished but behind the leader by one or more laps), accident,
+          retired, disqualified, did_not_start, did_not_qualify or
+          did_not_prequalify. Null while the session is running and in old
+          data where the source did not record it.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - finished
+                  - lapped
+                  - accident
+                  - retired
+                  - disqualified
+                  - did_not_start
+                  - did_not_qualify
+                  - did_not_prequalify
+      - name: is_classified
+        description: >
+          Whether the driver was officially classified in the result (completed
+          enough of the distance). Null when the source does not record it,
+          which is common in old data.
+      - name: is_dnf
+        description: >
+          Did not finish: true when the result status is not a classified
+          finish. A classified finish means result_status is finished or
+          lapped and is_classified is not false; every other status (accident,
+          retired, disqualified, did_not_start, did_not_qualify,
+          did_not_prequalify) and any unclassified entry counts as DNF,
+          including disqualified drivers and drivers who did not start. Where
+          result_status is null (old data), is_classified decides (false is
+          DNF, true is not); where both are null the result is unknown and
+          is_dnf is null.
+      - name: points
+        description: >
+          Championship points awarded for this session as recorded by the
+          source. Sprint points are on the sprint rows, not on the race rows.
+          Zero when none were awarded; can be fractional in a few historical
+          races (half points). Null while the session is running.
+      - name: is_win
+        description: >
+          True when the entry finished first (finish_position 1) in a Grand
+          Prix race. Always false in sprints: a sprint is not a win unless the
+          question says so, in which case filter is_sprint and finish_position
+          = 1. In a few historical races a car was shared, so two drivers have
+          is_win true.
+        data_tests: [not_null]
+      - name: is_podium
+        description: >
+          True when the entry finished 1st to 3rd in a Grand Prix race. Always
+          false in sprints.
+        data_tests: [not_null]
+      - name: laps_completed
+        description: Number of laps completed by the entry. Null when not recorded.
+      - name: race_time_ms
+        description: >
+          Total race time in milliseconds from the start to the finish line,
+          as recorded for finishers on the lead lap (so it includes the gap to
+          the winner). Null for lapped and retired entries and where the
+          source has no time.
+      - name: fastest_lap_rank
+        description: >
+          Rank of the driver's fastest lap among all drivers in the session,
+          where 1 is the fastest lap of the race. Null when not recorded.
+      - name: is_final
+        description: >
+          True when the result is official. False while a session is still
+          being classified; filter on true for settled results.
+        data_tests: [not_null]
