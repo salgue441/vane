@@ -56,6 +56,15 @@ terms:
         meaning: The most top-three finishes.
         hint_for_sql: "Best means the largest number of race finishes in positions 1 to 3."
 
+# A question matching one of these asks for something no table can hold, and is
+# refused without asking a model. Today that is the future.
+unrecorded:
+  - '\bwill\s+(\w+ly\s+)?(win|be|become|score|take|finish|get|claim|lead|beat|retire|happen)\b'
+  - '\bwill\b.*\bnext\s+(season|year|race|weekend|grand prix)\b'
+  - '\bgoing\s+to\s+(win|be|become|score|take|finish|get|claim|lead|beat|retire|happen)\b'
+  - '\blikely\s+to\s+(win|be|become|score|take|finish)\b'
+  - '\b(predict|predicts|prediction|predictions|forecast|forecasts)\b'
+
 # A question mentioning none of these words is treated as outside the domain
 # unless the classifier is confident that it can be answered.
 scope_terms:

@@ -32,7 +32,8 @@ def screen_input(state: AgentState, deps: AgentDeps) -> AgentState:
 def check_ambiguity(state: AgentState, deps: AgentDeps) -> AgentState:
     """Refuse what cannot be answered; ask back about an ambiguous term."""
     question = state["question"]
-    if mostly_non_latin(question) or _unanswerable(question, deps):
+    unrecorded = deps.glossary.asks_for_the_unrecorded(question)
+    if unrecorded or mostly_non_latin(question) or _unanswerable(question, deps):
         return _refuse(Route.REFUSE_UNANSWERABLE, UNANSWERABLE_TEXT)
     entry = deps.glossary.ambiguous_match(question)
     return {"clarification": None if entry is None else _ask_about(entry)}

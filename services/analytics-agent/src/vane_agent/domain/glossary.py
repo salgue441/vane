@@ -14,6 +14,16 @@ from vane_config.domain.settings import Settings
 _MIN_OPTIONS = 2
 
 
+def _compiled(patterns: tuple[str, ...]) -> tuple[str, ...]:
+    """Return ``patterns`` once every one of them is a valid regular expression."""
+    for pattern in patterns:
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            raise ValueError(f"invalid pattern: {error}") from error
+    return patterns
+
+
 class GlossaryOption(Settings):
     """One way to read an ambiguous term.
 
@@ -50,13 +60,8 @@ class GlossaryEntry(Settings):
 
     @field_validator("patterns")
     @classmethod
-    def _patterns_compile(cls, patterns: tuple[str, ...]) -> tuple[str, ...]:
-        for pattern in patterns:
-            try:
-                re.compile(pattern)
-            except re.error as error:
-                raise ValueError(f"invalid pattern: {error}") from error
-        return patterns
+    def _check_patterns(cls, patterns: tuple[str, ...]) -> tuple[str, ...]:
+        return _compiled(patterns)
 
     @model_validator(mode="after")
     def _ambiguity_can_be_resolved(self) -> Self:
@@ -80,11 +85,23 @@ class Glossary(Settings):
     Attributes:
         terms: Entries in priority order.
         scope_terms: Words of the domain; a plural ``s`` is accepted too.
+        unrecorded: Regular expressions, ignoring case, that find a question
+            about something no table can hold, such as the future.
 
     """
 
     terms: tuple[GlossaryEntry, ...]
     scope_terms: Annotated[tuple[str, ...], Field(min_length=1)]
+    unrecorded: tuple[str, ...] = ()
+
+    @field_validator("unrecorded")
+    @classmethod
+    def _check_unrecorded(cls, patterns: tuple[str, ...]) -> tuple[str, ...]:
+        return _compiled(patterns)
+
+    def asks_for_the_unrecorded(self, question: str) -> bool:
+        """Whether ``question`` asks for what no table can hold."""
+        return any(re.search(p, question, re.IGNORECASE | re.DOTALL) for p in self.unrecorded)
 
     def ambiguous_match(self, question: str) -> GlossaryEntry | None:
         """Return the first ambiguous term ``question`` uses, if any."""
