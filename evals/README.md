@@ -39,4 +39,6 @@ them.
 
 No source data is stored here: only questions, queries and digests of results.
 The snapshot is built locally from the Jolpica-F1 dump (CC BY-NC-SA 4.0) into
-`var/evals/`, which is not committed. Telemetry never enters it.
+`var/evals/`, which is not committed. Telemetry never enters it, so the tables
+built from it are empty, and a question that needs one (tyre compounds, top
+speeds, safety cars, weather) expects a refusal.
