@@ -5,9 +5,9 @@ from pathlib import Path
 
 import duckdb
 import pytest
+
 from vane_runner.adapters.dbt_transformer import DbtConfig, DbtTransformer
 from vane_runner.ports.dbt import DbtOutcome
-
 from vane_runner.testing import make_work_database
 
 
@@ -145,3 +145,13 @@ def test_a_gold_model_absent_from_the_database_fails_the_build(config: DbtConfig
     assert not result.success
     assert result.error is not None
     assert "mart_b" in result.error
+
+
+def test_a_preexisting_working_database_variable_is_restored(
+    config: DbtConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VANE_WORK_DB", "/mine.duckdb")
+
+    DbtTransformer(config, FakeInvoker(DbtOutcome(success=False, error="x"))).build()
+
+    assert os.environ["VANE_WORK_DB"] == "/mine.duckdb"

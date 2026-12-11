@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from vane_runner import main as cli
+from vane_runner.adapters.s3_dlq import S3DlqCounter
 from vane_runner.domain.build import BuildResult
 from vane_runner.domain.cycle import CyclePorts
 from vane_runner.domain.settings import RunnerSettings
@@ -150,3 +151,35 @@ def test_the_adapters_receive_the_start_up_settings(tmp_path: Path) -> None:
     cli.main(["once"], env_for(tmp_path), ports_factory=factory)
 
     assert factory.settings[0].gold_schema == "analytics"
+
+
+def test_ports_use_the_object_store_for_dead_letters_when_it_is_configured(tmp_path: Path) -> None:
+    environment = cli.environment_from(
+        {
+            "VANE_SNAPSHOT_DIR": str(tmp_path),
+            "VANE_S3_ENDPOINT": "http://127.0.0.1:1",
+            "VANE_S3_ACCESS_KEY": "key",
+            "VANE_S3_SECRET_KEY": "secret",
+        }
+    )
+
+    ports = cli.build_ports(environment, RunnerSettings())
+
+    assert isinstance(ports.dlq, S3DlqCounter)
+
+
+def test_ports_report_no_dead_letters_without_an_object_store(tmp_path: Path) -> None:
+    environment = cli.environment_from({"VANE_SNAPSHOT_DIR": str(tmp_path)})
+
+    ports = cli.build_ports(environment, RunnerSettings())
+
+    assert ports.dlq.counts() == {}
+
+
+def test_the_console_script_exits_with_the_status_of_main(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "main", lambda: 3)
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.run()
+
+    assert exit_info.value.code == 3
