@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 
 from vane_models.adapters.isolation_forest import IsolationForestDetector
 from vane_models.adapters.robust_zscore import RobustZScoreDetector
+from vane_runner.app.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.domain.anomaly import SessionLaps
 from vane_runner.domain.build import BuildResult
-from vane_runner.domain.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.domain.errors import PublishError
 from vane_runner.domain.health import AttemptStatus, Health
 from vane_runner.domain.settings import AnomalySettings

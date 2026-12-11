@@ -34,8 +34,8 @@ from vane_runner.adapters.null_dlq import NullDlqCounter
 from vane_runner.adapters.prometheus import PrometheusMetrics
 from vane_runner.adapters.s3_dlq import Boto3ObjectReader, S3DlqCounter
 from vane_runner.adapters.system_time import SystemClock, TimestampRunIds
+from vane_runner.app.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.app.loop import RunLoop
-from vane_runner.domain.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.domain.health import AttemptStatus
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.ports.dlq import DlqCounter

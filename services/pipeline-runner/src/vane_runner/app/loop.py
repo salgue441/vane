@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 
-from vane_runner.domain.cycle import CyclePorts, run_cycle
+from vane_runner.app.cycle import CyclePorts, run_cycle
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.ports.shutdown import Shutdown
 from vane_runner.ports.time import Clock

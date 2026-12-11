@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 from prometheus_client import CollectorRegistry
 
 from vane_runner.adapters.prometheus import PrometheusMetrics
+from vane_runner.app.cycle import CyclePorts, run_cycle
 from vane_runner.domain.build import BuildResult
-from vane_runner.domain.cycle import CyclePorts, run_cycle
 from vane_runner.testing import (
     FakeClock,
     FixedDlq,

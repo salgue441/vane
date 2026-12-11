@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from vane_runner.app.cycle import CyclePorts, CycleResult, run_cycle
 from vane_runner.domain.build import BuildResult
-from vane_runner.domain.cycle import CyclePorts, CycleResult, run_cycle
 from vane_runner.domain.errors import PublishError
 from vane_runner.domain.health import Attempt, AttemptStatus, Health, Success
 from vane_runner.testing import (

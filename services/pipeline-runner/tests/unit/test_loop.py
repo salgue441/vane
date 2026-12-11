@@ -3,9 +3,9 @@ from dataclasses import dataclass
 
 import pytest
 
+from vane_runner.app.cycle import CyclePorts
 from vane_runner.app.loop import RunLoop
 from vane_runner.domain.build import BuildResult
-from vane_runner.domain.cycle import CyclePorts
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.testing import (
     FakeClock,

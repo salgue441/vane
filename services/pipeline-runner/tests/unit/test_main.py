@@ -9,8 +9,8 @@ import pytest
 
 from vane_runner import main as cli
 from vane_runner.adapters.s3_dlq import S3DlqCounter
+from vane_runner.app.cycle import CyclePorts
 from vane_runner.domain.build import BuildResult
-from vane_runner.domain.cycle import CyclePorts
 from vane_runner.domain.health import Attempt, AttemptStatus, Health, Success
 from vane_runner.domain.settings import RunnerSettings
 from vane_runner.testing import (
