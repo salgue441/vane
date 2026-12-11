@@ -1,0 +1,47 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-00000000001c"
+  },
+  "topic": "vane.f1.race_control_messages",
+  "value": {
+    "after": {
+      "category": "SafetyCar",
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "driver_number": null,
+      "flag": null,
+      "id": "00000000-0000-0000-0000-00000000001c",
+      "lap_number": 7,
+      "message": "SAFETY CAR DEPLOYED",
+      "recorded_at": "2031-03-16T13:20:05.000000Z",
+      "scope": null,
+      "sector": null,
+      "session_id": "00000000-0000-0000-0000-000000000015",
+      "source_ref": "race_control_messages-28",
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27515888,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27515888\",\"27515888\"]",
+      "snapshot": "false",
+      "table": "race_control_messages",
+      "ts_ms": 1796966609273,
+      "ts_ns": 1796966609273012000,
+      "ts_us": 1796966609273012,
+      "txId": 822,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796966609579,
+    "ts_ns": 1796966609579041097,
+    "ts_us": 1796966609579041
+  }
+}

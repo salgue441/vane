@@ -44,4 +44,4 @@ def test_publication_covers_every_f1_table(stack: Stack) -> None:
             "select count(*) from information_schema.tables where table_schema = 'f1'"
             " and table_type = 'BASE TABLE'"
         ).fetchone()
-    assert tables == expected == (11,)
+    assert tables == expected == (14,)

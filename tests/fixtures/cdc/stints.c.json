@@ -1,0 +1,44 @@
+{
+  "key": {
+    "id": "00000000-0000-0000-0000-00000000001b"
+  },
+  "topic": "vane.f1.stints",
+  "value": {
+    "after": {
+      "compound": "SOFT",
+      "created_at": "2026-01-01T00:00:00.000000Z",
+      "id": "00000000-0000-0000-0000-00000000001b",
+      "lap_end": null,
+      "lap_start": 1,
+      "session_entry_id": "00000000-0000-0000-0000-000000000016",
+      "source_ref": "stints-27",
+      "stint_number": 1,
+      "tyre_age_at_start": 3,
+      "updated_at": "2026-01-01T00:00:00.000000Z"
+    },
+    "before": null,
+    "op": "c",
+    "source": {
+      "connector": "postgresql",
+      "db": "vane",
+      "lsn": 27515120,
+      "name": "vane",
+      "origin": null,
+      "origin_lsn": null,
+      "schema": "f1",
+      "sequence": "[\"27515120\",\"27515120\"]",
+      "snapshot": "false",
+      "table": "stints",
+      "ts_ms": 1796966609269,
+      "ts_ns": 1796966609269080000,
+      "ts_us": 1796966609269080,
+      "txId": 821,
+      "version": "3.7.1.Final",
+      "xmin": null
+    },
+    "transaction": null,
+    "ts_ms": 1796966609575,
+    "ts_ns": 1796966609575785676,
+    "ts_us": 1796966609575785
+  }
+}

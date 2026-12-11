@@ -197,3 +197,61 @@ create table f1.reference_team_standings (
 alter table f1.reference_team_standings replica identity full;
 create trigger reference_team_standings_touch_updated_at before update on f1.reference_team_standings
     for each row execute function f1.touch_updated_at();
+
+-- The three tables below exist only for sessions OpenF1 covers; they stay empty
+-- when no telemetry has been fetched.
+
+create table f1.stints (
+    id uuid primary key,
+    source_ref text not null unique,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    session_entry_id uuid not null references f1.session_entries (id),
+    stint_number int not null,
+    compound text,
+    lap_start int not null,
+    lap_end int,
+    tyre_age_at_start int,
+    unique (session_entry_id, stint_number)
+);
+alter table f1.stints replica identity full;
+create trigger stints_touch_updated_at before update on f1.stints
+    for each row execute function f1.touch_updated_at();
+
+create table f1.race_control_messages (
+    id uuid primary key,
+    source_ref text not null unique,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    session_id uuid not null references f1.sessions (id),
+    recorded_at timestamptz not null,
+    category text not null,
+    message text not null,
+    flag text,
+    scope text,
+    sector int,
+    driver_number int,
+    lap_number int
+);
+alter table f1.race_control_messages replica identity full;
+create trigger race_control_messages_touch_updated_at before update on f1.race_control_messages
+    for each row execute function f1.touch_updated_at();
+
+create table f1.weather_samples (
+    id uuid primary key,
+    source_ref text not null unique,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    session_id uuid not null references f1.sessions (id),
+    recorded_at timestamptz not null,
+    air_temperature_c numeric(7, 2),
+    track_temperature_c numeric(7, 2),
+    humidity_pct numeric(7, 2),
+    pressure_mbar numeric(7, 2),
+    rainfall boolean not null,
+    wind_direction_deg int,
+    wind_speed_mps numeric(7, 2)
+);
+alter table f1.weather_samples replica identity full;
+create trigger weather_samples_touch_updated_at before update on f1.weather_samples
+    for each row execute function f1.touch_updated_at();

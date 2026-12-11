@@ -159,6 +159,27 @@ def _insert_race_weekend(pg: Pg) -> None:
             f"'{_id(0x10)}', '{_id(0x14)}', '{_id(0x12)}', 40.50, null, 0",
             "season_id, round_id, team_id, points, position, wins",
         ),
+        (
+            "stints",
+            0x1B,
+            f"'{_id(0x16)}', 1, 'SOFT', 1, null, 3",
+            "session_entry_id, stint_number, compound, lap_start, lap_end, tyre_age_at_start",
+        ),
+        (
+            "race_control_messages",
+            0x1C,
+            f"'{_id(0x15)}', '2031-03-16T13:20:05Z', 'SafetyCar', 'SAFETY CAR DEPLOYED',"
+            " null, null, null, null, 7",
+            "session_id, recorded_at, category, message, flag, scope, sector, driver_number,"
+            " lap_number",
+        ),
+        (
+            "weather_samples",
+            0x1D,
+            f"'{_id(0x15)}', '2031-03-16T13:21:00.5Z', 25.8, 35.10, 48, 1011.2, false, 211, 2.6",
+            "session_id, recorded_at, air_temperature_c, track_temperature_c, humidity_pct,"
+            " pressure_mbar, rainfall, wind_direction_deg, wind_speed_mps",
+        ),
     ]
     for table, n, vals, cols in statements:
         pg.execute(
@@ -179,8 +200,11 @@ WEEKEND_TABLES = [
     "pit_stops",
     "reference_driver_standings",
     "reference_team_standings",
+    "stints",
+    "race_control_messages",
+    "weather_samples",
 ]
-WEEKEND_IDS = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A}
+WEEKEND_IDS = set(range(0x10, 0x1E))
 
 
 @pytest.fixture(scope="module")
