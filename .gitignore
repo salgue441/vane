@@ -31,3 +31,6 @@ warehouse/logs/
 .vscode/
 .idea/
 .DS_Store
+
+# Published snapshots and working databases
+var/
