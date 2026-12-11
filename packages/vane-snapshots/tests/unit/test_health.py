@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from vane_snapshots import Attempt, AttemptStatus, Health, Success, read_health
+from vane_snapshots import Attempt, AttemptStatus, DlqRate, Health, Success, read_health
 
 MOMENT = datetime(2026, 12, 10, 10, 0, 0, tzinfo=UTC)
 DOCUMENT: dict[str, Any] = {
@@ -102,5 +102,49 @@ def test_a_document_of_the_wrong_shape_is_none(tmp_path: Path, document: object)
 
 def test_a_directory_named_health_json_is_none(tmp_path: Path) -> None:
     (tmp_path / "health.json").mkdir()
+
+    assert read_health(tmp_path) is None
+
+
+DLQ_RATE: dict[str, Any] = {
+    "bucket_seconds": 60,
+    "zscore_threshold": 3.5,
+    "max_zscore": 8.2,
+    "spike": True,
+    "series": [{"start": "2026-12-10T09:59:00Z", "count": 40, "zscore": 8.2, "is_spike": True}],
+}
+LAP_ANOMALIES: dict[str, Any] = {"score_threshold": 0.1, "sessions": []}
+
+
+def test_the_dead_letter_scores_are_read(tmp_path: Path) -> None:
+    write(tmp_path, {**DOCUMENT, "dlq_rate": DLQ_RATE, "lap_anomalies": LAP_ANOMALIES})
+
+    health = read_health(tmp_path)
+
+    assert health is not None
+    assert health.dlq_rate == DlqRate(max_zscore=8.2, spike=True)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"dlq_rate": None, "lap_anomalies": None}],
+    ids=["before the scores existed", "not scored yet"],
+)
+def test_a_record_without_scores_is_still_read(tmp_path: Path, extra: dict[str, Any]) -> None:
+    write(tmp_path, {**DOCUMENT, **extra})
+
+    health = read_health(tmp_path)
+
+    assert health is not None
+    assert health.dlq_rate is None
+
+
+@pytest.mark.parametrize(
+    "rate",
+    [[], {}, {**DLQ_RATE, "max_zscore": "high"}, {**DLQ_RATE, "spike": 1}],
+    ids=["a list", "empty", "text score", "number for a flag"],
+)
+def test_a_malformed_score_makes_the_record_unusable(tmp_path: Path, rate: object) -> None:
+    write(tmp_path, {**DOCUMENT, "dlq_rate": rate})
 
     assert read_health(tmp_path) is None
