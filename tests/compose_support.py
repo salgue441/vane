@@ -104,6 +104,8 @@ def isolated_env() -> dict[str, str]:
     env["VANE_PG_PORT"] = str(_free_port())
     env["VANE_KAFKA_PORT"] = str(_free_port())
     env["VANE_S3_PORT"] = str(_free_port())
+    env["VANE_PROMETHEUS_PORT"] = str(_free_port())
+    env["VANE_GRAFANA_PORT"] = str(_free_port())
     env["VANE_PG_DSN"] = (
         f"postgresql://{env['VANE_PG_USER']}:{env['VANE_PG_PASSWORD']}"
         f"@127.0.0.1:{env['VANE_PG_PORT']}/{env['VANE_PG_DB']}"

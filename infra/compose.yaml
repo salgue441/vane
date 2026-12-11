@@ -1,11 +1,13 @@
-# Vane core stack. Run through `make up`; every credential and port comes from
-# the environment (see .env.example). Ports are published on loopback only.
+# Vane stack: the `core` profile is the pipeline, `observability` adds
+# Prometheus and Grafana. Run through `make up` (`make up OBSERVABILITY=1`);
+# every credential and port comes from the environment (see .env.example).
+# Ports are published on loopback only.
 name: vane
 
 # Memory budget (mem_limit, MB): infrastructure 3200 (postgres 768, redpanda 1024,
 # object-store 512, bucket-init 128, debezium-server 768) plus the applications
 # replayer 256, contract-consumer 512, pipeline-runner 1536: 5504 in total,
-# under the 8 GB ceiling.
+# and observability (prometheus 256, grafana 256): 6016, under the 8 GB ceiling.
 
 # Liveness of the Python services: each touches its heartbeat file in every
 # loop iteration; the check fails when the file is missing or older than
@@ -262,6 +264,7 @@ services:
       VANE_CONFIG_POLL: "1"
       VANE_HEARTBEAT_FILE: /run/vane/heartbeat
       VANE_HEARTBEAT_MAX_AGE: "60"
+      VANE_METRICS_PORT: "9100"
     volumes:
       - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
     tmpfs:
@@ -299,6 +302,7 @@ services:
       VANE_HEARTBEAT_FILE: /run/vane/heartbeat
       # A cycle (dbt build) can outlast interval_seconds; allow for it.
       VANE_HEARTBEAT_MAX_AGE: "300"
+      VANE_METRICS_PORT: "9100"
     volumes:
       - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
       - ${VANE_SNAPSHOT_HOST_DIR:-../var/snapshots}:/var/vane/snapshots
@@ -307,7 +311,55 @@ services:
       - /run/vane:uid=10001,gid=10001,mode=0777,size=1m
     healthcheck: *heartbeat-check
 
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: [observability]
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${VANE_PROMETHEUS_PORT:-59090}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    profiles: [observability]
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${VANE_GRAFANA_PASSWORD:-vane-dev-grafana}
+      # Read-only access without logging in; the port is bound to loopback.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/vane.json
+    ports:
+      - "127.0.0.1:${VANE_GRAFANA_PORT:-53000}:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
 volumes:
+  prometheus-data:
   pgdata:
   redpanda-data:
   s3-data:

@@ -2,6 +2,8 @@
 .PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
+# Stopping and inspecting cover every profile, so nothing is left running.
+COMPOSE_ALL = $(COMPOSE) --profile observability
 
 # `make up FIXTURE=1` replays the committed fixture weekend instead of the
 # downloaded dump. The runner container runs as the host user so the snapshot
@@ -67,9 +69,9 @@ check-data:
 build: .env ## Build the service images
 	$(COMPOSE) build
 
-up: .env check-data ## Build images, start the stack and wait until it is healthy (FIXTURE=1: fixture data)
+up: .env check-data ## Build and start the stack until healthy (FIXTURE=1: fixture data; OBSERVABILITY=1: Prometheus, Grafana)
 	mkdir -p $(SNAPSHOT_DIR)
-	$(COMPOSE) up -d --build --wait --wait-timeout 600
+	$(if $(OBSERVABILITY),$(COMPOSE_ALL),$(COMPOSE)) up -d --build --wait --wait-timeout 600
 
 dlq-replay: .env ## Land the dead letters that pass now (ARGS="--drop-column TABLE.COLUMN")
 	$(COMPOSE) exec -T contract-consumer vane-consumer dlq-replay $(ARGS)
@@ -77,17 +79,17 @@ dlq-replay: .env ## Land the dead letters that pass now (ARGS="--drop-column TAB
 replay-status: .env ## Show replay progress, row counts and the current snapshot
 	@COMPOSE="$(COMPOSE)" SNAPSHOT_DIR="$(SNAPSHOT_DIR)" infra/scripts/replay-status.sh
 
-down: .env ## Stop the core stack, keeping data
-	$(COMPOSE) down
+down: .env ## Stop the stack, keeping data
+	$(COMPOSE_ALL) down
 
 logs: .env ## Follow logs of the core stack
-	$(COMPOSE) logs -f --tail 100
+	$(COMPOSE_ALL) logs -f --tail 100
 
 ps: .env ## Show the state of the core stack
-	$(COMPOSE) ps -a
+	$(COMPOSE_ALL) ps -a
 
-nuke: .env ## Stop the core stack and delete its volumes
-	$(COMPOSE) down -v --remove-orphans
+nuke: .env ## Stop the stack and delete its volumes
+	$(COMPOSE_ALL) down -v --remove-orphans
 
 .env:
 	cp .env.example .env
