@@ -3,7 +3,7 @@ from pathlib import Path
 from vane_runner.adapters.pruning import prune_snapshots
 from vane_runner.snapshots import list_snapshots
 
-IDS = [f"20261210T1{n}0000Z-{n:06x}" for n in range(6)]
+IDS = [f"20261210T1{n}0000000000Z-{n:06x}" for n in range(6)]
 
 
 def populate(directory: Path, run_ids: list[str], current: str | None = None) -> None:

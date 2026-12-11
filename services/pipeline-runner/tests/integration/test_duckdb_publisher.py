@@ -12,7 +12,7 @@ from vane_runner.testing import make_work_database
 
 pytestmark = pytest.mark.integration
 
-RUN = "20261210T100000Z-aaaaaa"
+RUN = "20261210T100000000000Z-aaaaaa"
 WRITE_POINTER = "vane_runner.adapters.duckdb_publisher.atomic_write_text"
 
 
@@ -108,7 +108,7 @@ def test_a_failed_publish_leaves_the_current_snapshot_alone(setup: Setup) -> Non
         connection.execute("DROP TABLE gold.dim_a")
 
     with pytest.raises(PublishError):
-        setup.publisher().publish("20261210T110000Z-bbbbbb")
+        setup.publisher().publish("20261210T110000000000Z-bbbbbb")
 
     assert resolve_current(setup.snapshots).run_id == RUN
     assert len(list(setup.snapshots.iterdir())) == 3

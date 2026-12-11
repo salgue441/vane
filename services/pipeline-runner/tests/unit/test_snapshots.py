@@ -10,8 +10,8 @@ from vane_runner.snapshots import (
     snapshot_ref,
 )
 
-OLD = "20261210T100000Z-aaaaaa"
-NEW = "20261210T110000Z-bbbbbb"
+OLD = "20261210T100000000000Z-aaaaaa"
+NEW = "20261210T110000000000Z-bbbbbb"
 
 
 def write_snapshot(directory: Path, run_id: str, *, manifest: bool = True) -> None:
@@ -46,7 +46,7 @@ def test_resolve_current_in_a_missing_directory_fails(tmp_path: Path) -> None:
         resolve_current(tmp_path / "absent")
 
 
-@pytest.mark.parametrize("content", ["", "../../etc/passwd", "latest", "20261210T100000Z-AAAAAA"])
+@pytest.mark.parametrize("content", ["", "../../etc/passwd", "latest", "20261210T100000000000Z-AAAAAA"])
 def test_resolve_current_rejects_a_malformed_pointer(tmp_path: Path, content: str) -> None:
     (tmp_path / "CURRENT").write_text(content)
 

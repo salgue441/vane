@@ -26,7 +26,7 @@ def _random_token() -> str:
 
 
 class TimestampRunIds:
-    """Run ids from the clock's time, strictly increasing even within one second."""
+    """Run ids from the clock's time, strictly increasing even at one instant."""
 
     def __init__(self, clock: Clock, token: Callable[[], str] = _random_token) -> None:
         """Take times from ``clock`` and tokens from ``token``."""
@@ -36,8 +36,8 @@ class TimestampRunIds:
 
     def next_id(self) -> str:
         """Return a new id, later than every id returned before."""
-        moment = self._clock.now().replace(microsecond=0)
+        moment = self._clock.now()
         if self._last is not None and moment <= self._last:
-            moment = self._last + timedelta(seconds=1)
+            moment = self._last + timedelta(microseconds=1)
         self._last = moment
         return format_run_id(moment, self._token())

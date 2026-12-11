@@ -8,13 +8,13 @@ from vane_runner.domain.run_id import RUN_ID_PATTERN, format_run_id, run_id_time
 def test_run_id_is_a_utc_timestamp_and_a_hex_token() -> None:
     moment = datetime(2026, 12, 10, 23, 15, 1, 999_999, tzinfo=UTC)
 
-    assert format_run_id(moment, "a1b2c3") == "20261210T231501Z-a1b2c3"
+    assert format_run_id(moment, "a1b2c3") == "20261210T231501999999Z-a1b2c3"
 
 
 def test_run_id_converts_other_zones_to_utc() -> None:
     moment = datetime(2026, 12, 11, 1, 15, 1, tzinfo=timezone(timedelta(hours=2)))
 
-    assert format_run_id(moment, "000000") == "20261210T231501Z-000000"
+    assert format_run_id(moment, "000000") == "20261210T231501000000Z-000000"
 
 
 def test_naive_times_are_rejected() -> None:
@@ -29,17 +29,27 @@ def test_run_ids_sort_chronologically() -> None:
     assert sorted([later, earlier]) == [earlier, later]
 
 
+def test_ids_from_within_one_second_sort_by_time_whatever_the_token() -> None:
+    earlier = format_run_id(datetime(2026, 12, 10, 10, 0, 0, 1, tzinfo=UTC), "ffffff")
+    later = format_run_id(datetime(2026, 12, 10, 10, 0, 0, 2, tzinfo=UTC), "000000")
+
+    assert earlier < later
+
+
 def test_pattern_accepts_only_well_formed_ids() -> None:
-    assert RUN_ID_PATTERN.fullmatch("20261210T231501Z-a1b2c3")
+    assert RUN_ID_PATTERN.fullmatch("20261210T231501999999Z-a1b2c3")
     for bad in [
         "",
         "../x",
-        "20261210T231501Z-A1B2C3",
-        "20261210T231501Z-a1b2c",
-        "x20261210T231501Z-a1b2c3",
+        "20261210T231501Z-a1b2c3",
+        "20261210T231501999999Z-A1B2C3",
+        "20261210T231501999999Z-a1b2c",
+        "x20261210T231501999999Z-a1b2c3",
     ]:
         assert RUN_ID_PATTERN.fullmatch(bad) is None
 
 
 def test_the_time_can_be_read_back() -> None:
-    assert run_id_time("20261210T231501Z-a1b2c3") == datetime(2026, 12, 10, 23, 15, 1, tzinfo=UTC)
+    moment = datetime(2026, 12, 10, 23, 15, 1, 42, tzinfo=UTC)
+
+    assert run_id_time(format_run_id(moment, "a1b2c3")) == moment
