@@ -43,3 +43,20 @@ def test_dbt_vars_are_accepted() -> None:
 def test_invalid_values_are_rejected(values: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         RunnerSettings.model_validate(values)
+
+
+def test_the_default_detectors_are_the_robust_zscore_and_the_isolation_forest() -> None:
+    detectors = RunnerSettings().detectors
+
+    assert (detectors.dlq_rate.provider, detectors.dlq_rate.options) == ("robust_zscore", {})
+    assert detectors.laps.provider == "isolation_forest"
+    assert detectors.laps.options == {"random_state": 0}
+
+
+@pytest.mark.parametrize(
+    "detectors",
+    [{"laps": {"provider": ""}}, {"laps": {}}, {"typo": {"provider": "robust_zscore"}}],
+)
+def test_a_detector_needs_a_provider_and_a_known_use(detectors: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        RunnerSettings.model_validate({"detectors": detectors})

@@ -22,8 +22,9 @@ from vane_config.adapters.watcher import start_watching
 from vane_config.adapters.yaml_file import YamlFileSource
 from vane_config.domain.errors import InvalidSettingsError
 from vane_config.domain.store import SettingsStore
-from vane_models.adapters.isolation_forest import IsolationForestDetector
-from vane_models.adapters.robust_zscore import RobustZScoreDetector
+from vane_models.app.settings import ModelSection
+from vane_models.ports.anomaly import AnomalyDetector
+from vane_models.providers import default_registry
 from vane_runner.adapters.dbt_runner import DbtRunnerInvoker
 from vane_runner.adapters.dbt_transformer import DbtConfig, DbtTransformer
 from vane_runner.adapters.duckdb_laps import DuckDbLapFeatures
@@ -37,12 +38,12 @@ from vane_runner.adapters.system_time import SystemClock, TimestampRunIds
 from vane_runner.app.cycle import CyclePorts, Scoring, run_cycle
 from vane_runner.app.loop import RunLoop
 from vane_runner.domain.health import AttemptStatus
-from vane_runner.domain.settings import RunnerSettings
+from vane_runner.domain.settings import DetectorSettings, RunnerSettings
 from vane_runner.ports.dlq import DlqCounter
+from vane_runner.ports.laps import LapFeatureReader
 
 _EXPECTED_ERRORS = (OSError, ValueError, InvalidSettingsError)
 _CONFIG_NAME = "pipeline-runner.yaml"
-_FOREST_SEED = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +129,22 @@ def _dlq_counter(s3: S3Config | None) -> DlqCounter:
     return S3DlqCounter(Boto3ObjectReader(client, s3.bucket))
 
 
+def _scoring(laps: LapFeatureReader, settings: RunnerSettings) -> Scoring:
+    """Build the configured detectors, failing now if one cannot be built."""
+    registry = default_registry()
+
+    def detector(chosen: DetectorSettings) -> AnomalyDetector:
+        section = ModelSection(provider=chosen.provider, options=chosen.options)
+        return registry.create_detector(section, os.environ)
+
+    detector(settings.detectors.laps)
+    return Scoring(
+        laps,
+        detector(settings.detectors.dlq_rate),
+        lambda: detector(settings.detectors.laps),
+    )
+
+
 def build_ports(environment: Environment, settings: RunnerSettings) -> CyclePorts:
     """Build the real adapters for one process."""
     dbt = DbtConfig(
@@ -148,11 +165,7 @@ def build_ports(environment: Environment, settings: RunnerSettings) -> CyclePort
         dlq=_dlq_counter(environment.s3),
         clock=clock,
         run_ids=TimestampRunIds(clock),
-        scoring=Scoring(
-            DuckDbLapFeatures(dbt.work_db),
-            RobustZScoreDetector(),
-            lambda: IsolationForestDetector(random_state=_FOREST_SEED),
-        ),
+        scoring=_scoring(DuckDbLapFeatures(dbt.work_db), settings),
     )
 
 

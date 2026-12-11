@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from vane_models.adapters.isolation_forest import IsolationForestDetector
+from vane_models.adapters.robust_zscore import RobustZScoreDetector
 from vane_runner import main as cli
 from vane_runner.adapters.s3_dlq import S3DlqCounter
 from vane_runner.app.cycle import CyclePorts
@@ -248,3 +250,37 @@ def test_run_serves_metrics_seeded_from_the_last_published_snapshot(
         line for line in scraped[0].splitlines() if line.startswith("vane_runner_snapshot_age")
     )
     assert float(age.split()[1]) > 86_400
+
+
+def build(tmp_path: Path, **sections: object) -> CyclePorts:
+    environment = cli.environment_from({"VANE_SNAPSHOT_DIR": str(tmp_path)})
+    return cli.build_ports(environment, RunnerSettings.model_validate(sections))
+
+
+def test_the_detectors_are_the_ones_the_registry_provides_by_default(tmp_path: Path) -> None:
+    scoring = build(tmp_path).scoring
+
+    assert scoring is not None
+    assert isinstance(scoring.dlq_detector, RobustZScoreDetector)
+    assert isinstance(scoring.lap_detector(), IsolationForestDetector)
+    assert scoring.lap_detector() is not scoring.lap_detector()
+
+
+def test_the_configuration_chooses_the_detectors(tmp_path: Path) -> None:
+    scoring = build(
+        tmp_path,
+        detectors={
+            "dlq_rate": {"provider": "isolation_forest"},
+            "laps": {"provider": "robust_zscore", "options": {"threshold": 9.0}},
+        },
+    ).scoring
+
+    assert scoring is not None
+    assert isinstance(scoring.dlq_detector, IsolationForestDetector)
+    assert isinstance(scoring.lap_detector(), RobustZScoreDetector)
+
+
+@pytest.mark.parametrize("use", ["dlq_rate", "laps"])
+def test_an_unknown_detector_stops_the_runner_at_start_up(tmp_path: Path, use: str) -> None:
+    with pytest.raises(ValueError, match="unknown anomaly provider 'nope'"):
+        build(tmp_path, detectors={use: {"provider": "nope"}})
