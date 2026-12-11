@@ -57,6 +57,7 @@ jobs:
           - {target: replayer, package: vane-replayer}
           - {target: contract-consumer, package: vane-consumer}
           - {target: pipeline-runner, package: vane-runner}
+          - {target: analytics-agent, package: vane-agent}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
