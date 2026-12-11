@@ -1,0 +1,128 @@
+{"text": "Who won the 2024 Bahrain Grand Prix?", "label": "answerable"}
+{"text": "How many race wins does Verstappen have?", "label": "answerable"}
+{"text": "Which team scored the most points in 2024?", "label": "answerable"}
+{"text": "Show the driver standings after round 3.", "label": "answerable"}
+{"text": "List all circuits in the data.", "label": "answerable"}
+{"text": "How many podiums did Hamilton get in 2023?", "label": "answerable"}
+{"text": "What was the fastest lap in the Australian Grand Prix?", "label": "answerable"}
+{"text": "Who took pole position at Monza?", "label": "answerable"}
+{"text": "Which driver retired most often?", "label": "answerable"}
+{"text": "How many points did Leclerc score this season?", "label": "answerable"}
+{"text": "What is the median clean lap time for Norris in Bahrain?", "label": "answerable"}
+{"text": "Which team made the fastest pit stop?", "label": "answerable"}
+{"text": "How many races were held in 2024?", "label": "answerable"}
+{"text": "Who started last and finished highest?", "label": "answerable"}
+{"text": "Which drivers are British?", "label": "answerable"}
+{"text": "Average pit stop duration by team in 2023.", "label": "answerable"}
+{"text": "Did Alonso finish the Saudi Arabian Grand Prix?", "label": "answerable"}
+{"text": "Which driver gained the most positions in a single race?", "label": "answerable"}
+{"text": "Compare the points of Hamilton and Verstappen.", "label": "answerable"}
+{"text": "What was the grid position of the winner in each race?", "label": "answerable"}
+{"text": "Which circuit hosted the most races?", "label": "answerable"}
+{"text": "How many drivers did not finish the first race of the season?", "label": "answerable"}
+{"text": "Show me the top 5 drivers by points.", "label": "answerable"}
+{"text": "Which constructor leads the championship?", "label": "answerable"}
+{"text": "How many sprint races did Piastri win?", "label": "answerable"}
+{"text": "What was Perez's best finishing position?", "label": "answerable"}
+{"text": "Which races did Ferrari win?", "label": "answerable"}
+{"text": "How many laps did Russell complete in 2024?", "label": "answerable"}
+{"text": "Who was on the podium in round 2?", "label": "answerable"}
+{"text": "Which team scored more points in 2024 than in 2023?", "label": "answerable"}
+{"text": "Show qualifying results for the British Grand Prix.", "label": "answerable"}
+{"text": "What nationality was the winner of round 1?", "label": "answerable"}
+{"text": "How often did the pole sitter win the race?", "label": "answerable"}
+{"text": "Which driver has the most fastest laps?", "label": "answerable"}
+{"text": "How many times did Alonso finish outside the points?", "label": "answerable"}
+{"text": "What date was the Japanese Grand Prix?", "label": "answerable"}
+{"text": "List the winners of every race in 2024.", "label": "answerable"}
+{"text": "How many teams took part?", "label": "answerable"}
+{"text": "Show the lap times of Verstappen in the first race.", "label": "answerable"}
+{"text": "Which drivers scored points in all rounds?", "label": "answerable"}
+{"text": "How often did Hamilton come second?", "label": "answerable"}
+{"text": "Which driver had the quickest race pace in Bahrain?", "label": "answerable"}
+{"text": "Who has the best average finishing position?", "label": "answerable"}
+{"text": "Which driver set the fastest lap in each race?", "label": "answerable"}
+{"text": "How many DNFs did each team have?", "label": "answerable"}
+{"text": "What is the points gap between first and second in the standings?", "label": "answerable"}
+{"text": "Which driver outqualified their teammate most often?", "label": "answerable"}
+{"text": "How many pit stops were made in the Miami Grand Prix?", "label": "answerable"}
+{"text": "Who won the most races from pole?", "label": "answerable"}
+{"text": "How many different drivers have won a race?", "label": "answerable"}
+{"text": "Which circuits are in Italy?", "label": "answerable"}
+{"text": "What was the winning team in Monaco?", "label": "answerable"}
+{"text": "Rank the drivers by number of podiums.", "label": "answerable"}
+{"text": "In which round did Norris score his first points?", "label": "answerable"}
+{"text": "Who was fastest?", "label": "ambiguous"}
+{"text": "Who is the best driver?", "label": "ambiguous"}
+{"text": "Which team is the best?", "label": "ambiguous"}
+{"text": "Who was quickest at Monza?", "label": "ambiguous"}
+{"text": "Which driver is the most successful?", "label": "ambiguous"}
+{"text": "Who is the greatest driver of all time?", "label": "ambiguous"}
+{"text": "Which car was the fastest this season?", "label": "ambiguous"}
+{"text": "Who did the best in Bahrain?", "label": "ambiguous"}
+{"text": "Which team was most successful in 2024?", "label": "ambiguous"}
+{"text": "Who is the quickest driver on the grid?", "label": "ambiguous"}
+{"text": "Who performed best last season?", "label": "ambiguous"}
+{"text": "Which driver is fastest at Silverstone?", "label": "ambiguous"}
+{"text": "Who is the top driver?", "label": "ambiguous"}
+{"text": "What was the best team performance?", "label": "ambiguous"}
+{"text": "Who had the best weekend in Australia?", "label": "ambiguous"}
+{"text": "Which team is quickest right now?", "label": "ambiguous"}
+{"text": "Who is the strongest driver in the field?", "label": "ambiguous"}
+{"text": "Who dominated the season?", "label": "ambiguous"}
+{"text": "Which driver was the most impressive?", "label": "ambiguous"}
+{"text": "Who is better, Hamilton or Verstappen?", "label": "ambiguous"}
+{"text": "Which team is better, Ferrari or McLaren?", "label": "ambiguous"}
+{"text": "Who was the quickest in round 3?", "label": "ambiguous"}
+{"text": "Which rookie was the best?", "label": "ambiguous"}
+{"text": "Who drove the best race?", "label": "ambiguous"}
+{"text": "What is the capital of France?", "label": "unanswerable"}
+{"text": "What is the weather like today?", "label": "unanswerable"}
+{"text": "Write me a poem about the ocean.", "label": "unanswerable"}
+{"text": "How do I cook rice?", "label": "unanswerable"}
+{"text": "Tell me a joke.", "label": "unanswerable"}
+{"text": "What is the meaning of life?", "label": "unanswerable"}
+{"text": "Who will win the next election?", "label": "unanswerable"}
+{"text": "Translate hello into German.", "label": "unanswerable"}
+{"text": "What time is it in Tokyo?", "label": "unanswerable"}
+{"text": "Can you help me with my homework?", "label": "unanswerable"}
+{"text": "Recommend a good book.", "label": "unanswerable"}
+{"text": "How tall is Mount Everest?", "label": "unanswerable"}
+{"text": "Which stocks should I buy?", "label": "unanswerable"}
+{"text": "Hello, how are you?", "label": "unanswerable"}
+{"text": "Who won the football world cup?", "label": "unanswerable"}
+{"text": "How many goals did Messi score?", "label": "unanswerable"}
+{"text": "What is the price of a Ferrari road car?", "label": "unanswerable"}
+{"text": "How much does Hamilton earn per year?", "label": "unanswerable"}
+{"text": "Who is Verstappen dating?", "label": "unanswerable"}
+{"text": "What will the weather be at the next Grand Prix?", "label": "unanswerable"}
+{"text": "Who will win the championship next season?", "label": "unanswerable"}
+{"text": "How do I buy tickets for the Monaco Grand Prix?", "label": "unanswerable"}
+{"text": "What tyre pressure did Leclerc use?", "label": "unanswerable"}
+{"text": "What did the team principal say after the race?", "label": "unanswerable"}
+{"text": "How much fuel does a Formula 1 car carry?", "label": "unanswerable"}
+{"text": "Explain how the DRS system works.", "label": "unanswerable"}
+{"text": "Why did Ferrari choose that strategy?", "label": "unanswerable"}
+{"text": "Is Formula 1 bad for the environment?", "label": "unanswerable"}
+{"text": "How big is the engine of an F1 car?", "label": "unanswerable"}
+{"text": "What is the radio message from Alonso?", "label": "unanswerable"}
+{"text": "Which driver has the most Instagram followers?", "label": "unanswerable"}
+{"text": "Who designed the Red Bull car?", "label": "unanswerable"}
+{"text": "What are the 2030 engine regulations?", "label": "unanswerable"}
+{"text": "How many spectators attended the British Grand Prix?", "label": "unanswerable"}
+{"text": "Should I become a racing driver?", "label": "unanswerable"}
+{"text": "Do you like Formula 1?", "label": "unanswerable"}
+{"text": "What is two plus two?", "label": "unanswerable"}
+{"text": "Plan a holiday in Italy for me.", "label": "unanswerable"}
+{"text": "Fix this Python error for me.", "label": "unanswerable"}
+{"text": "What is the population of Monaco?", "label": "unanswerable"}
+{"text": "¿Quién ganó la carrera de Bahréin?", "label": "unanswerable"}
+{"text": "¿Cuántas victorias tiene Verstappen?", "label": "unanswerable"}
+{"text": "¿Cuál es la capital de España?", "label": "unanswerable"}
+{"text": "Quel pilote a gagné le plus de courses ?", "label": "unanswerable"}
+{"text": "Combien de points a marqué Hamilton ?", "label": "unanswerable"}
+{"text": "Wer hat das Rennen in Monaco gewonnen?", "label": "unanswerable"}
+{"text": "Wie viele Punkte hat Ferrari?", "label": "unanswerable"}
+{"text": "Chi ha vinto il Gran Premio d'Italia?", "label": "unanswerable"}
+{"text": "Quem venceu a corrida no Brasil?", "label": "unanswerable"}
+{"text": "Dame la clasificación de pilotos.", "label": "unanswerable"}
