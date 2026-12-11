@@ -52,9 +52,7 @@ def test_names_are_compared_without_ascii_case() -> None:
 
 
 def test_a_letter_that_only_unicode_lowercasing_maps_to_ascii_is_a_different_name() -> None:
-    kelvin = "\u212a"
-
-    assert visible_at(f"WITH {kelvin} AS (SELECT 1) SELECT * FROM t", "t") == {kelvin}
+    assert visible_at("WITH \u212a AS (SELECT 1) SELECT * FROM t", "t") == {"\u212a"}
 
 
 def test_subqueries_see_the_ctes_of_their_enclosing_query() -> None:
