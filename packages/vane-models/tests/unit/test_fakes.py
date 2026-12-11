@@ -1,9 +1,15 @@
 import json
+from collections.abc import Mapping
 
 import httpx
 import pytest
 
-from vane_models.testing import FakeAnthropicClient, fake_ollama_transport, fake_openai_transport, sample_instance
+from vane_models.testing import (
+    FakeAnthropicClient,
+    fake_ollama_transport,
+    fake_openai_transport,
+    sample_instance,
+)
 
 
 @pytest.mark.parametrize(
@@ -17,8 +23,11 @@ from vane_models.testing import FakeAnthropicClient, fake_ollama_transport, fake
         ({"type": "array", "items": {"type": "string"}}, ["x"]),
         ({"enum": ["a", "b"]}, "a"),
         (
-            {"type": "object", "properties": {"a": {"type": "string"}, "n": {"type": "integer"}},
-             "required": ["a"]},
+            {
+                "type": "object",
+                "properties": {"a": {"type": "string"}, "n": {"type": "integer"}},
+                "required": ["a"],
+            },
             {"a": "x", "n": 1},
         ),
         ({}, "x"),
@@ -31,11 +40,13 @@ def test_sample_instance(schema: dict[str, object], expected: object) -> None:
 def test_fake_anthropic_builds_structured_text_from_the_schema() -> None:
     client = FakeAnthropicClient()
     schema = {"type": "object", "properties": {"k": {"type": "string"}}, "required": ["k"]}
-    reply = client.messages.create(output_config={"format": {"type": "json_schema", "schema": schema}})
+    reply = client.messages.create(
+        output_config={"format": {"type": "json_schema", "schema": schema}}
+    )
     assert json.loads(reply.content[0].text) == {"k": "x"}
 
 
-def _post(transport: httpx.MockTransport, path: str, body: dict[str, object]) -> httpx.Response:
+def _post(transport: httpx.MockTransport, path: str, body: Mapping[str, object]) -> httpx.Response:
     with httpx.Client(transport=transport, base_url="http://fake") as client:
         return client.post(path, json=body)
 

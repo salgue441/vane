@@ -8,7 +8,8 @@ HEAVY = ["sklearn", "anthropic"]
 
 
 def _heavy_modules_after(statement: str) -> list[str]:
-    code = f"{statement}\nimport json, sys\nprint(json.dumps([m for m in {HEAVY!r} if m in sys.modules]))\n"
+    report = f"print(json.dumps([m for m in {HEAVY!r} if m in sys.modules]))"
+    code = f"{statement}\nimport json, sys\n{report}\n"
     result = subprocess.run(  # noqa: S603 - fixed interpreter and inline code
         [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
     )

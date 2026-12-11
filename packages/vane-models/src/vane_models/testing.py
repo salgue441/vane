@@ -4,11 +4,12 @@ import json
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 import httpx
 
 from vane_models.domain.chat import ChatRequest, ChatResult, FinishReason, Usage
+from vane_models.domain.hashing import hash_embedding
 
 type Scripted = str | ChatResult | Exception
 type Responder = Callable[[ChatRequest], str | ChatResult]
@@ -149,8 +150,8 @@ class FakeAnthropicClient:
     def _structured(self, kwargs: dict[str, object]) -> str:
         if self.structured_text is not None:
             return self.structured_text
-        config = kwargs["output_config"]
-        schema = config["format"]["schema"]  # type: ignore[index,call-overload]
+        config = cast("dict[str, dict[str, Mapping[str, object]]]", kwargs["output_config"])
+        schema = config["format"]["schema"]
         return json.dumps(sample_instance(schema))
 
 
@@ -177,8 +178,6 @@ type FakeMode = Literal["ok", "reject", "down"]
 
 
 def _hash_vector(text: str) -> list[float]:
-    from vane_models.domain.hashing import hash_embedding
-
     return list(hash_embedding(text, 16))
 
 
@@ -199,11 +198,11 @@ def _transport(
 
 
 def _reply_text(schema: object) -> str:
-    return json.dumps(sample_instance(schema)) if isinstance(schema, dict) else "pong"  # type: ignore[arg-type]
+    return json.dumps(sample_instance(schema)) if isinstance(schema, dict) else "pong"
 
 
 def fake_ollama_transport(mode: FakeMode = "ok") -> httpx.MockTransport:
-    """An in-process Ollama: ``/api/chat`` and ``/api/embed``.
+    """Return an in-process Ollama: ``/api/chat`` and ``/api/embed``.
 
     ``reject`` answers 404 (unknown model) and ``down`` refuses connections.
     """
@@ -226,7 +225,7 @@ def fake_ollama_transport(mode: FakeMode = "ok") -> httpx.MockTransport:
 
 
 def fake_openai_transport(mode: FakeMode = "ok") -> httpx.MockTransport:
-    """An in-process Chat Completions server: ``/chat/completions`` and ``/embeddings``.
+    """Return an in-process Chat Completions server: ``/chat/completions`` and ``/embeddings``.
 
     ``reject`` answers 400 and ``down`` refuses connections.
     """
