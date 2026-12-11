@@ -1,0 +1,7 @@
+mini:
+  target: work
+  outputs:
+    work:
+      type: duckdb
+      path: "{{ env_var('VANE_WORK_DB') }}"
+      threads: 1

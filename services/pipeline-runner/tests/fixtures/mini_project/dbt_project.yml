@@ -1,0 +1,20 @@
+name: mini
+version: "1.0.0"
+config-version: 2
+profile: mini
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+vars:
+  fail_test: false
+
+models:
+  mini:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table

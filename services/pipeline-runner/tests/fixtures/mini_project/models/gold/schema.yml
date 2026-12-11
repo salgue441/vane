@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: dim_things
+    description: One row per thing.
+    columns:
+      - name: id
+        description: Thing identifier.
+        data_tests:
+          - not_null
+          - unique
+      - name: name
+        description: Thing name.
+  - name: mart_totals
+    description: Totals over all things.
+    columns:
+      - name: things
+        description: Number of things.
+      - name: total
+        description: Sum of amounts.
