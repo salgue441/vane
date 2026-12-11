@@ -94,15 +94,13 @@ read-only).
 | Language and tooling | Python 3.13, `uv` workspace |
 | Source database and CDC | PostgreSQL 17, Debezium Server (no Kafka Connect) |
 | Broker and object storage | Redpanda, SeaweedFS (S3 API) |
-| Contracts and settings | Pydantic v2, `pydantic-settings`, `watchfiles` |
+| Contracts and settings | Pydantic v2, PyYAML, `watchfiles` |
 | Warehouse | Parquet (PyArrow), dbt Core, `dbt-duckdb`, DuckDB |
 | Agent | LangGraph, `sqlglot`, FastAPI |
-| Retrieval and classical models | `rank-bm25`, scikit-learn |
-| Local model runtime | Ollama |
+| Retrieval and classical models | BM25 (implemented in the agent) with embeddings, scikit-learn |
+| Models | Ollama (local); Anthropic and OpenAI-compatible adapters |
 | Tests | `pytest`, `testcontainers`, `hypothesis` |
-| Observability | Prometheus, Grafana, `structlog` |
-
-Everything above is in use except `structlog`, which is still to come.
+| Observability | Prometheus, Grafana |
 
 ## Quickstart
 
