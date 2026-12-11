@@ -28,6 +28,7 @@ from vane_consumer.domain.errors import IngestAbortedError
 from vane_consumer.domain.messages import RawMessage
 from vane_consumer.domain.normaliser import Normaliser
 from vane_consumer.domain.offsets import OffsetTracker
+from vane_consumer.domain.rules import LapNumberRule
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.ports.clock import Clock
 from vane_consumer.ports.sinks import BronzeSink, DeadLetterSink
@@ -67,6 +68,7 @@ class IngestService:
         self._store = store
         self._batcher = Batcher()
         self._tracker = OffsetTracker()
+        self._lap_numbers = LapNumberRule()
         self._failures = 0
 
     def run_once(self) -> None:
@@ -121,14 +123,19 @@ class IngestService:
     def _validate(self, raw: RawMessage, event: CdcEvent, now: datetime) -> None:
         payload = self._deps.normaliser.normalise(event.stream, event.record)
         result = self._deps.registry.validate(event.stream, payload)
-        if isinstance(result, Valid):
-            row = _row(raw, event, result, now)
-            self._batcher.add_row(event.stream, raw.topic, raw.partition, row, now)
-        else:
+        if not isinstance(result, Valid):
             rejection = _Rejection(
                 result.stream, result.version, result.reason.value, result.detail
             )
             self._quarantine(raw, rejection, now)
+            return
+        row = _row(raw, event, result, now)
+        broken = self._lap_numbers.check(event.stream, event.op, row.values)
+        if broken:
+            rejection = _Rejection(event.stream, result.version, broken.reason, broken.detail)
+            self._quarantine(raw, rejection, now)
+        else:
+            self._batcher.add_row(event.stream, raw.topic, raw.partition, row, now)
 
     def _quarantine(self, raw: RawMessage, rejection: _Rejection, now: datetime) -> None:
         text = (raw.value or b"").decode("utf-8", errors="replace")

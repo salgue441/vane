@@ -14,7 +14,7 @@ class DlqRecord:
         stream: Stream derived from the topic.
         contract_version: Contract version the payload was checked against,
             or None when it never got that far.
-        reason: A ``ViolationReason`` or ``DecodeReason`` value.
+        reason: A ``ViolationReason``, ``DecodeReason`` or ``DomainReason`` value.
         detail: Offending field paths or a short explanation, never values.
         payload: The original message value as text.
         topic: Topic the message was read from.
