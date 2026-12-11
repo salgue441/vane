@@ -95,6 +95,21 @@ def wide_row(columns: int, value: str) -> str:
         "SELECT string_agg(code, ',') || string_agg(code, ',') FROM dim_drivers",
         "SELECT list_transform([repeat('x', 100)], x -> x || x)",
         "SELECT [x || x FOR x IN ['a']]",
+        # a value per row from a whole partition or table, then worked on per row
+        "SELECT upper(CASE WHEN id = 'x' THEN s ELSE s END)"
+        " FROM (SELECT id, string_agg(code, ',') OVER () AS s FROM dim_drivers)",
+        "SELECT upper(CASE WHEN id = 'x' THEN (SELECT string_agg(code, ',') FROM dim_drivers) END)"
+        " FROM dim_drivers",
+        "SELECT lower(l::VARCHAR) FROM (SELECT list(code) OVER () AS l FROM dim_drivers)",
+        # one value per capture group, and nested groups capture the same text
+        "SELECT regexp_extract(code, '(((.*)))', ['a', 'b', 'c']) FROM dim_drivers",
+        "SELECT regexp_extract(repeat('z', 4000), '((.*))', ['a', 'b', 'c'])",
+        # a lambda runs once per element
+        "SELECT list_transform(['a', 'b'], lambda x: CASE WHEN x = 'a' THEN '"
+        + "y" * 200
+        + "' END)",
+        "SELECT list_transform(['a'], lambda x: surname) FROM dim_drivers",
+        "SELECT [" + ", ".join(["''"] * 700) + "]",
         # recursion
         "WITH RECURSIVE r(s) AS (SELECT 'x' UNION ALL SELECT s || s FROM r) SELECT s FROM r",
         "WITH RECURSIVE r(s) AS (SELECT 'x' UNION ALL SELECT s || 'x' FROM r) SELECT s FROM r",
@@ -148,6 +163,12 @@ def test_values_that_may_outgrow_the_budget_are_refused(sql: str, catalog: Catal
         "SELECT d || '' FROM (SELECT race_date AS d FROM dim_races)",
         "SELECT CAST(points AS VARCHAR) || ' pts' FROM mart_race_results",
         "SELECT CASE WHEN position = 1 THEN 'win' ELSE 'P' || position END FROM mart_race_results",
+        "SELECT string_agg(code, ',') OVER (PARTITION BY nationality) FROM dim_drivers",
+        "SELECT list(code) FILTER (WHERE id > 'a') FROM dim_drivers",
+        "SELECT list_transform(['a', 'b'], lambda x: CASE WHEN x = 'a' THEN 'hi' ELSE 'lo' END)",
+        "SELECT regexp_extract(surname, '([a-z]+)', 1) FROM dim_drivers",
+        "SELECT EXISTS (SELECT * FROM dim_drivers)",
+        "SELECT * FROM dim_drivers WHERE EXISTS (SELECT * FROM mart_race_results)",
     ],
 )
 def test_realistic_formatting_fits_the_budget(sql: str, catalog: Catalog) -> None:

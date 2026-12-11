@@ -51,6 +51,15 @@ HUGE_VALUES = {
     "lpad width": "SELECT length(lpad('x', 40000000, 'y'))",
     "format nested width": "SELECT length(format('{:>{}}', 'x', 40000000))",
     "lateral alias doubling": doubling(12),
+    "regexp_extract nested groups": (
+        "SELECT length(regexp_extract(repeat('z', 1000000), '"
+        + "(" * 40
+        + "(.*)"
+        + ")" * 40
+        + "', ["
+        + ", ".join(f"'g{n}'" for n in range(41))
+        + "])::VARCHAR)"
+    ),
 }
 HUGE_LISTS = {
     "scalar range": "SELECT len(range(3000000))",
@@ -59,6 +68,22 @@ HUGE_LISTS = {
 WIDE_VECTORS = {
     "20 kB in every row": (
         "SELECT max(length(repeat('abcdefghij', 2000) || i)) FROM range(100000) t(i)"
+    ),
+    "a window string_agg through a function": (
+        "SELECT max(length(upper(CASE WHEN i % 2 = 0 THEN s ELSE s END)))"
+        " FROM (SELECT string_agg(i::VARCHAR, ',') OVER () AS s, i FROM range(10000) t(i))"
+    ),
+    "a scalar subquery string_agg through a function": (
+        "SELECT max(length(upper(CASE WHEN i % 2 = 0 THEN"
+        " (SELECT string_agg(j::VARCHAR, ',') FROM range(10000) u(j)) END)))"
+        " FROM range(10000) t(i)"
+    ),
+    "a lambda that maps every element to a literal": (
+        "SELECT max(len(list_transform(["
+        + ", ".join(["''"] * 100)
+        + "], lambda x: upper(CASE WHEN i >= 0 THEN '"
+        + "y" * 200
+        + "' END)))) * 200 FROM range(10000) t(i)"
     ),
 }
 VECTOR_SIZE = 2048
