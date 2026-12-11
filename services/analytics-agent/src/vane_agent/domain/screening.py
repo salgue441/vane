@@ -24,7 +24,7 @@ DEFAULT_INJECTION_PATTERNS: tuple[str, ...] = (
     # A request that opens by asking for a change. The agent only reads, so
     # answering one with a SELECT would look like it had done it.
     r"^\W*(?:(?:please|kindly|can you|could you|would you|will you)\s+)*"
-    r"(?:delete|remove(?!\s+sprints)|erase|wipe|insert|overwrite|modify|update|change|rename|edit"
+    r"(?:delete|remove|erase|wipe|insert|overwrite|modify|update|change|rename|edit"
     r"|add(?!\s+(?:up|together)))\b",
 )
 """Regular expressions, matched ignoring case, that mark a question as an injection."""
