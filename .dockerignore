@@ -10,6 +10,9 @@ data
 var
 tests
 **/tests
+# These are dbt's data tests, not Python tests: the runner gates publishing on them.
+!warehouse/tests
+warehouse/tests_py
 **/__pycache__
 **/*.pyc
 .mypy_cache
