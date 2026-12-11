@@ -82,6 +82,6 @@ def test_a_null_reference_outranks_other_value_problems() -> None:
 
 
 def test_the_reason_values_are_stable() -> None:
-    assert ViolationReason.NON_POSITIVE_DURATION == "non_positive_duration"
-    assert ViolationReason.NULL_REFERENCE == "null_reference"
-    assert ViolationReason.UNKNOWN_VALUE == "unknown_value"
+    assert ViolationReason.NON_POSITIVE_DURATION.value == "non_positive_duration"
+    assert ViolationReason.NULL_REFERENCE.value == "null_reference"
+    assert ViolationReason.UNKNOWN_VALUE.value == "unknown_value"
