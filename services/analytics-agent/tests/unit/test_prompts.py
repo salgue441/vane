@@ -93,3 +93,10 @@ def test_a_good_reply_gives_its_sql() -> None:
 def test_anything_else_is_a_bad_reply(reply: str) -> None:
     with pytest.raises(BadReplyError):
         parse_reply(reply)
+
+
+def test_the_model_is_told_how_duckdb_groups_and_how_to_find_an_extreme() -> None:
+    system = generation_messages(PromptContext("q", "s", "d", None, 10))[0].content
+
+    assert "every selected column that is not aggregated" in system
+    assert "ORDER BY that column and LIMIT" in system
