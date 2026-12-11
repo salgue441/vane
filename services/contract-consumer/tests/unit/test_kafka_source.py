@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Any
 
 import pytest
@@ -18,36 +19,32 @@ class FakeError:
         return f"error {self._code}"
 
 
+@dataclass
 class FakeRecord:
-    def __init__(
-        self,
-        topic: str = "vane.f1.circuits",
-        partition: int = 0,
-        offset: int = 0,
-        key: bytes | None = None,
-        value: bytes | None = b"{}",
-        error: FakeError | None = None,
-    ) -> None:
-        self._fields = (topic, partition, offset, key, value)
-        self._error = error
+    topic_name: str | None = "vane.f1.circuits"
+    partition_no: int = 0
+    offset_no: int = 0
+    key_bytes: bytes | None = None
+    value_bytes: bytes | None = b"{}"
+    failure: FakeError | None = None
 
     def error(self) -> FakeError | None:
-        return self._error
+        return self.failure
 
-    def topic(self) -> str:
-        return self._fields[0]
+    def topic(self) -> str | None:
+        return self.topic_name
 
     def partition(self) -> int:
-        return self._fields[1]
+        return self.partition_no
 
     def offset(self) -> int:
-        return self._fields[2]
+        return self.offset_no
 
     def key(self) -> bytes | None:
-        return self._fields[3]
+        return self.key_bytes
 
     def value(self) -> bytes | None:
-        return self._fields[4]
+        return self.value_bytes
 
 
 class FakeConsumer:
@@ -87,14 +84,16 @@ def test_the_topic_regex_escapes_the_prefix() -> None:
 
 
 def test_poll_converts_records_to_raw_messages() -> None:
-    consumer = FakeConsumer([FakeRecord(partition=2, offset=9, key=b"k", value=b"v")])
+    consumer = FakeConsumer(
+        [FakeRecord(partition_no=2, offset_no=9, key_bytes=b"k", value_bytes=b"v")]
+    )
     messages = make(consumer, 7).poll(0.5)
     assert messages == [RawMessage("vane.f1.circuits", 2, 9, b"k", b"v")]
     assert consumer.consume_args == (7, 0.5)
 
 
 def test_a_null_value_is_kept_as_none() -> None:
-    messages = make(FakeConsumer([FakeRecord(value=None)])).poll(0.1)
+    messages = make(FakeConsumer([FakeRecord(value_bytes=None)])).poll(0.1)
     assert messages[0].value is None
 
 
@@ -104,12 +103,12 @@ def test_an_empty_poll_returns_nothing() -> None:
 
 @pytest.mark.parametrize("code", [KafkaError._PARTITION_EOF, KafkaError.UNKNOWN_TOPIC_OR_PART])
 def test_benign_errors_are_skipped(code: int) -> None:
-    consumer = FakeConsumer([FakeRecord(error=FakeError(code)), FakeRecord(offset=1)])
+    consumer = FakeConsumer([FakeRecord(failure=FakeError(code)), FakeRecord(offset_no=1)])
     assert [m.offset for m in make(consumer).poll(0.1)] == [1]
 
 
 def test_other_errors_are_raised() -> None:
-    consumer = FakeConsumer([FakeRecord(error=FakeError(KafkaError._ALL_BROKERS_DOWN))])
+    consumer = FakeConsumer([FakeRecord(failure=FakeError(KafkaError._ALL_BROKERS_DOWN))])
     with pytest.raises(RuntimeError, match="error"):
         make(consumer).poll(0.1)
 
@@ -135,3 +134,8 @@ def test_the_consumer_config_disables_auto_commit_and_refreshes_metadata_quickly
     assert config["enable.auto.commit"] is False
     assert config["auto.offset.reset"] == "earliest"
     assert config["topic.metadata.refresh.interval.ms"] == 1000
+
+
+def test_a_record_without_a_topic_is_an_error() -> None:
+    with pytest.raises(RuntimeError, match="no topic"):
+        make(FakeConsumer([FakeRecord(topic_name=None)])).poll(0.1)
