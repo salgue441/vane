@@ -1,0 +1,103 @@
+# Business glossary of the analytics agent. Reloaded on file change or SIGHUP;
+# an invalid file is rejected and the previous glossary stays in force.
+#
+# A term marked `ambiguous` is asked about before any SQL is written when one of
+# its patterns (regular expressions, ignoring case) matches the question. The
+# patterns leave qualified uses such as "fastest lap" alone.
+terms:
+  - term: win
+    definition: Finishing position 1 in a race session. Sprints are not wins unless the question says so.
+  - term: podium
+    definition: Finishing position 1 to 3 in a race session.
+  - term: pole
+    definition: Fastest in the qualifying classification. Not the same as starting first, because of grid penalties.
+  - term: points
+    definition: Points as awarded in the source, race and sprint combined.
+  - term: dnf
+    definition: An entry whose result status is not a classified finish.
+  - term: clean lap
+    definition: >-
+      A lap that is not an in-lap, an out-lap, the first lap, or run under safety car, virtual
+      safety car or red flag. Where race control data is missing, only the first three exclusions apply.
+  - term: race pace
+    definition: Median clean-lap time for a driver in a race session.
+  - term: fastest lap
+    definition: Minimum lap time for a driver in a session.
+
+  - term: fastest
+    definition: Ambiguous without a qualifier.
+    ambiguous: true
+    patterns:
+      - '^(?!.*\b(laps?|pit ?stops?|qualif\w*|poles?|pace)\b).*\b(fastest|quickest)\b'
+    options:
+      - label: fastest lap
+        meaning: The shortest single lap time set in a race.
+        hint_for_sql: "Fastest means the minimum single lap time per driver."
+      - label: pole position
+        meaning: First place in the qualifying classification.
+        hint_for_sql: "Fastest means position 1 in qualifying."
+      - label: race pace
+        meaning: The lowest median clean-lap time over a race.
+        hint_for_sql: "Fastest means the lowest median clean lap time per driver in a race session."
+
+  - term: best
+    definition: Ambiguous without a measure.
+    ambiguous: true
+    patterns:
+      - '^(?!.*\b(points?|wins?|won|podiums?|poles?|laps?|pace|positions?|finish\w*|qualif\w*|pit ?stops?|championships?|titles?|average|grid)\b).*\b(best|greatest|most successful)\b'
+    options:
+      - label: most wins
+        meaning: The most race victories.
+        hint_for_sql: "Best means the largest number of race wins (finishing position 1 in a race session)."
+      - label: most points
+        meaning: The most championship points.
+        hint_for_sql: "Best means the largest sum of points, races and sprints combined."
+      - label: most podiums
+        meaning: The most top-three finishes.
+        hint_for_sql: "Best means the largest number of race finishes in positions 1 to 3."
+
+# A question mentioning none of these words is treated as outside the domain
+# unless the classifier is confident that it can be answered.
+scope_terms:
+  - formula 1
+  - formula one
+  - f1
+  - grand prix
+  - gp
+  - race
+  - racing
+  - raced
+  - driver
+  - team
+  - constructor
+  - lap
+  - pit
+  - qualifying
+  - qualified
+  - qualify
+  - pole
+  - podium
+  - win
+  - winner
+  - won
+  - points
+  - championship
+  - champion
+  - standing
+  - season
+  - circuit
+  - track
+  - sprint
+  - grid
+  - dnf
+  - retire
+  - retired
+  - retirement
+  - finish
+  - finished
+  - finisher
+  - fastest
+  - quickest
+  - pace
+  - overtake
+  - car
