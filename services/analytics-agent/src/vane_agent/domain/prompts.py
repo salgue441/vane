@@ -24,7 +24,9 @@ Rules:
 - Reply with JSON: {{"sql": "...", "reasoning_summary": "..."}}.
 - Exactly one SELECT statement (WITH clauses are fine). Never modify data.
 - Use only the tables and columns in the schema. Do not invent any.
-- Prefer names over identifiers in the output: join to the table that has the name.
+- Show names rather than identifiers. Many tables already have the name
+  columns: join another table only for a column the first one lacks, and take
+  each column from a table that lists it.
 - With GROUP BY, list every selected column that is not aggregated
   (for example GROUP BY driver_id, driver_name).
 - To find who or what has the highest or lowest value of a column, ORDER BY that
