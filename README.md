@@ -20,9 +20,11 @@ streams the changes through CDC into a governed lakehouse with versioned data
 contracts, and answers questions about it through a guarded Text-to-SQL agent.
 The agent is measured by an evaluation harness rather than by demos.
 
-**Status: Phase 0 (foundation).** The workspace, tooling, CI and the
-`vane-config` package exist. The pipeline, warehouse and agent described below
-are the design, not shipped features. See the [roadmap](#status).
+**Status: Phase 1 (data spine), in progress.** The workspace, CI, the Compose
+infrastructure, the event contracts, the replayer, the contract consumer and
+the pipeline runner exist and have tests. The dbt warehouse and the end-to-end
+run through to a published snapshot are not done yet, and the agent is still
+design only. See the [roadmap](#status).
 
 ## Why it is interesting
 
@@ -52,7 +54,7 @@ flowchart LR
     PG -->|WAL| DBZ[Debezium Server]
     DBZ --> RP[Redpanda]
     RP --> CC[contract-consumer]
-    CC -->|valid| BR[(MinIO bronze/)]
+    CC -->|valid| BR[(object store bronze/)]
     CC -->|invalid| DLQ[(DLQ topic + bronze/dlq/)]
     BR --> RUN[pipeline-runner<br/>dbt build, score, publish]
     DLQ --> RUN
@@ -75,8 +77,8 @@ read-only).
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 Foundation | Workspace, tooling, CI, `vane-config`, `vane-contracts` skeleton | In progress |
-| 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | Planned |
+| 0 Foundation | Workspace, tooling, CI, `vane-config`, `vane-contracts` | Done |
+| 1 Data spine | Postgres, replayer, Debezium, Redpanda, consumer, Bronze, Silver, first marts, publish | In progress: infrastructure, contracts, consumer, replayer and runner done; warehouse and end-to-end test pending |
 | 2 Contracts, ops and telemetry | Strict contracts, DLQ and replay, chaos modes, OpenF1 telemetry, anomaly detectors, health scores | Planned |
 | 3 Agent | Model layer, graph, SQL guard, sandbox, reflection, clarification, API and CLI | Planned |
 | 4 Eval and polish | Golden dataset, harness, multi-model benchmark, demos | Planned |
@@ -86,8 +88,8 @@ read-only).
 | Area | Choice |
 |---|---|
 | Language and tooling | Python 3.13, `uv` workspace |
-| Source database and CDC | PostgreSQL 17, Debezium Server |
-| Broker and object storage | Redpanda, MinIO |
+| Source database and CDC | PostgreSQL 17, Debezium Server (no Kafka Connect) |
+| Broker and object storage | Redpanda, SeaweedFS (S3 API) |
 | Contracts and settings | Pydantic v2, `pydantic-settings`, `watchfiles` |
 | Warehouse | Parquet (PyArrow), dbt Core, `dbt-duckdb`, DuckDB |
 | Agent | LangGraph, `sqlglot`, FastAPI |
@@ -96,13 +98,15 @@ read-only).
 | Tests | `pytest`, `testcontainers`, `hypothesis` |
 | Observability | Prometheus, Grafana, `structlog` |
 
-Only the Python tooling and the Pydantic and `watchfiles` pieces are in use
-today; the rest arrives with its phase.
+The pieces in use today are the Python tooling, Pydantic, `watchfiles`,
+PostgreSQL, Debezium Server, Redpanda, SeaweedFS, PyArrow and the dbt and
+DuckDB runner. The agent, retrieval and observability rows arrive with their
+phases.
 
 ## Quickstart
 
-Prerequisites: [uv](https://docs.astral.sh/uv/) and `make`. uv installs
-Python 3.13 on demand.
+Prerequisites: [uv](https://docs.astral.sh/uv/), `make` and, to run the
+stack, Docker with the Compose plugin. uv installs Python 3.13 on demand.
 
 ```sh
 git clone https://github.com/salgue441/vane.git
@@ -110,6 +114,27 @@ cd vane
 make install   # sync all workspace packages and dev tools
 make check     # lint, typecheck, arch, test: what CI runs
 ```
+
+Run the stack (the first `make up` creates `.env` from `.env.example`):
+
+```sh
+make data              # download the Jolpica CSV dump into data/ (once)
+make up                # build images, start the stack, wait until healthy
+make replay-status     # replay progress, row counts, current snapshot
+make down              # stop, keeping data; `make nuke` also deletes volumes
+```
+
+To try it without the download, replay the one-weekend fixture committed with
+the replayer instead:
+
+```sh
+make up FIXTURE=1
+```
+
+`make up` refuses to start when `data/` has no dump and `FIXTURE` is not set.
+If the Compose network's default subnet (`VANE_SUBNET`, `10.213.0.0/24`) is
+taken on your host, set another in `.env`. The pipeline-runner container needs
+the dbt project, so `make up` includes it only once `warehouse/` exists.
 
 | Target | What it does |
 |---|---|
@@ -121,6 +146,10 @@ make check     # lint, typecheck, arch, test: what CI runs
 | `make test` | Run all tests with the coverage gate |
 | `make test-unit` | Run fast tests only |
 | `make check` | Everything CI runs |
+| `make build` | Build the service images |
+| `make up` / `make down` | Start the stack and wait for health / stop it |
+| `make replay-status` | Show replay progress and the current snapshot |
+| `make nuke` | Stop the stack and delete its volumes |
 | `make clean` | Remove caches and build output |
 
 ## Hot-reloadable settings
@@ -153,19 +182,38 @@ settings = store.current()  # pin one snapshot for this unit of work
 Pinning `store.current()` once per batch or request means a reload mid-way
 never gives that unit of work a mix of old and new values.
 
+## Hot reload in a running stack
+
+`config/` is mounted read-only into the replayer, consumer and runner
+containers, which poll it for changes. Edit a file on the host and the running
+service applies it without a restart:
+
+```sh
+make up FIXTURE=1
+sed -i 's/^speed: .*/speed: 200000.0/' config/replayer.yaml   # replay faster, live
+```
+
+A change that fails validation is rejected and the previous settings stay in
+force. Settings marked as restart-only in each file (for example
+`live_season`) need `docker compose restart <service>`.
+
 ## Repository layout
 
 ```text
 vane/
 ├── packages/
 │   ├── vane-config/       # settings snapshots and hot reload
-│   ├── vane-contracts/    # versioned event contracts (skeleton)
+│   ├── vane-contracts/    # versioned event contracts
 │   └── vane-models/       # model ports and adapters (planned)
-├── services/              # replayer, contract-consumer, pipeline-runner,
-│                          # analytics-agent (planned)
-├── warehouse/             # dbt project (planned)
+├── services/
+│   ├── replayer/          # replays Jolpica data into Postgres
+│   ├── contract-consumer/ # validates CDC events, writes Bronze Parquet
+│   ├── pipeline-runner/   # dbt build and snapshot publish
+│   └── analytics-agent/   # (planned)
+├── config/                # per-service YAML settings, hot reloaded
+├── warehouse/             # dbt project (in progress, not yet merged)
 ├── evals/                 # eval harness and golden dataset (planned)
-├── infra/                 # Compose, Postgres, Debezium setup (planned)
+├── infra/                 # Compose, Dockerfile, Postgres and Debezium setup
 ├── .github/               # CI and release workflows
 ├── Makefile
 └── pyproject.toml         # uv workspace root
@@ -197,8 +245,9 @@ separately.
   database dump, licensed CC BY-NC-SA 4.0 (non-commercial).
 - Telemetry and related data come from the [OpenF1](https://openf1.org) API,
   which publishes no explicit data licence.
-- Raw source data is never committed. A planned `make data` target downloads
-  it into a git-ignored cache.
+- Raw source data is never committed. `make data` downloads it into a
+  git-ignored cache. The one exception is a small fixture extract of a single
+  race weekend, committed under the replayer's tests with its licence notice.
 
 Vane is an unofficial project and is not affiliated with Formula 1. F1 and
 related marks are trademarks of Formula One Licensing B.V.
