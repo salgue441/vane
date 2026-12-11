@@ -102,7 +102,13 @@ def wide_row(columns: int, value: str) -> str:
         " FROM dim_drivers",
         "SELECT lower(l::VARCHAR) FROM (SELECT list(code) OVER () AS l FROM dim_drivers)",
         # one value per capture group, and nested groups capture the same text
-        "SELECT regexp_extract(code, '(((.*)))', ['a', 'b', 'c']) FROM dim_drivers",
+        "SELECT regexp_extract(code, '"
+        + "(" * 119
+        + "(.*)"
+        + ")" * 119
+        + "', ["
+        + ", ".join(f"'g{n}'" for n in range(120))
+        + "]) FROM dim_drivers",
         "SELECT regexp_extract(repeat('z', 4000), '((.*))', ['a', 'b', 'c'])",
         # a lambda runs once per element
         "SELECT list_transform(['a', 'b'], lambda x: CASE WHEN x = 'a' THEN '"
