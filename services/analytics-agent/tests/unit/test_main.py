@@ -68,6 +68,10 @@ def write_config(directory: Path, model: str, **sections: object) -> None:
     (directory / "analytics-agent.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
 
 
+def local(app: FastAPI) -> TestClient:
+    return TestClient(app, base_url="http://localhost")
+
+
 def ask(client: TestClient) -> dict[str, object]:
     response = client.post("/query", json=QUESTION)
     assert response.status_code == 200, response.text
@@ -83,7 +87,7 @@ def model_that_answered(client: TestClient) -> str:
 
 def test_a_new_chat_model_is_used_without_a_restart(env: dict[str, str]) -> None:
     with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
-        client = TestClient(runtime.app)
+        client = local(runtime.app)
         before = model_that_answered(client)
         write_config(Path(env["VANE_CONFIG_DIR"]), "second")
         runtime.reload()
@@ -94,7 +98,7 @@ def test_a_new_chat_model_is_used_without_a_restart(env: dict[str, str]) -> None
 def test_limits_and_the_embedder_are_reloaded(env: dict[str, str]) -> None:
     config = Path(env["VANE_CONFIG_DIR"])
     with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
-        client = TestClient(runtime.app)
+        client = local(runtime.app)
         ask(client)
         write_config(
             config,
@@ -119,7 +123,7 @@ def test_limits_and_the_embedder_are_reloaded(env: dict[str, str]) -> None:
 def test_the_glossary_is_reloaded_and_a_broken_one_ignored(env: dict[str, str]) -> None:
     glossary = Path(env["VANE_CONFIG_DIR"]) / "glossary.yaml"
     with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
-        client = TestClient(runtime.app)
+        client = local(runtime.app)
         assert ask(client)["route"] == "answer"
 
         document = yaml.safe_load(glossary.read_text(encoding="utf-8"))
@@ -147,7 +151,7 @@ def test_the_glossary_is_reloaded_and_a_broken_one_ignored(env: dict[str, str]) 
 
 def test_health_names_the_snapshot_and_the_models(env: dict[str, str]) -> None:
     with cli.open_runtime(cli.environment_from(env), env, registry()) as runtime:
-        body = TestClient(runtime.app).get("/health").json()
+        body = local(runtime.app).get("/health").json()
 
     assert body == {
         "status": "ok",
@@ -167,7 +171,7 @@ def test_serve_listens_where_it_is_told(env: dict[str, str]) -> None:
 
     code = cli.main(
         ["serve"],
-        env | {"VANE_AGENT_HOST": "10.1.2.3", "VANE_AGENT_PORT": "9999"},
+        env | {"VANE_AGENT_HOST": "10.1.2.3", "VANE_AGENT_PORT": "9999", "VANE_AGENT_TOKEN": "t"},
         registry_factory=registry,
         server=lambda app, host, port: served.append((app, host, port)),
     )
@@ -252,3 +256,57 @@ def test_the_defaults_are_for_a_checkout() -> None:
     assert environment.state_dir == Path("var/agent")
     assert environment.training_dir == Path("services/analytics-agent/training")
     assert (environment.url, environment.poll) == ("http://127.0.0.1:58080", False)
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "10.1.2.3", "agent.internal", ""])  # noqa: S104 - refused
+@pytest.mark.parametrize("token", [None, "", "   "], ids=["unset", "empty", "blank"])
+def test_serving_beyond_loopback_without_a_token_is_refused(
+    env: dict[str, str], capsys: pytest.CaptureFixture[str], host: str, token: str | None
+) -> None:
+    served: list[str] = []
+    variables = env | {"VANE_AGENT_HOST": host}
+    if token is not None:
+        variables["VANE_AGENT_TOKEN"] = token
+
+    code = cli.main(
+        ["serve"],
+        variables,
+        registry_factory=registry,
+        server=lambda _app, bound, _port: served.append(bound),
+    )
+
+    assert (code, served) == (1, [])
+    assert "VANE_AGENT_TOKEN" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.1.2.3", "::1", "localhost"])
+def test_loopback_needs_no_token(env: dict[str, str], host: str) -> None:
+    served: list[str] = []
+
+    code = cli.main(
+        ["serve"],
+        env | {"VANE_AGENT_HOST": host},
+        registry_factory=registry,
+        server=lambda _app, bound, _port: served.append(bound),
+    )
+
+    assert (code, served) == (0, [host])
+
+
+def test_the_token_and_extra_hosts_reach_the_api(env: dict[str, str]) -> None:
+    variables = env | {"VANE_AGENT_TOKEN": "t0k", "VANE_AGENT_ALLOWED_HOSTS": "a.test, b.test"}
+    with cli.open_runtime(cli.environment_from(variables), variables, registry()) as runtime:
+        client = TestClient(runtime.app, base_url="http://b.test")
+
+        assert client.post("/query", json=QUESTION).status_code == 401
+        authorised = client.post("/query", json=QUESTION, headers={"Authorization": "Bearer t0k"})
+        assert authorised.status_code == 200
+
+
+def test_ask_sends_the_token(env: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[object] = []
+    monkeypatch.setattr(cli, "ask", lambda _question, **options: sent.append(options) or 0)
+
+    cli.main(["ask", "who?"], env | {"VANE_AGENT_TOKEN": "t0k"})
+
+    assert sent[0]["token"] == "t0k"  # type: ignore[index]

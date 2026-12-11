@@ -69,7 +69,7 @@ def agent() -> FakeAgent:
 @pytest.fixture
 def client(agent: FakeAgent) -> Iterator[TestClient]:
     app = create_app(agent, status=lambda: {"snapshot_run_id": "run"}, max_body_bytes=2000)
-    with TestClient(app, raise_server_exceptions=False) as opened:
+    with TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as opened:
         yield opened
 
 

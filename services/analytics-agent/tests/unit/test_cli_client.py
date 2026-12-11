@@ -142,3 +142,23 @@ def test_failures_are_explained(reply: httpx.Response | Exception, fragment: str
 
     assert run(Server(reply), terminal) == 1
     assert fragment in terminal.shown
+
+
+@pytest.mark.parametrize(("token", "header"), [("t0k", "Bearer t0k"), (None, None)])
+def test_the_token_is_sent_when_there_is_one(token: str | None, header: str | None) -> None:
+    seen: list[str | None] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("authorization"))
+        return httpx.Response(200, json=ASKED_BACK if len(seen) == 1 else ANSWERED)
+
+    ask(
+        "Who?",
+        url="http://agent",
+        token=token,
+        option="race pace",
+        write=lambda _: None,
+        transport=httpx.MockTransport(server),
+    )
+
+    assert seen == [header, header]
