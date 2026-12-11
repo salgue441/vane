@@ -5,8 +5,8 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from vane_agent.adapters.duckdb_sandbox import open_sandbox_connection
 
+from vane_agent.adapters.duckdb_sandbox import open_sandbox_connection
 from vane_snapshots import SnapshotRef
 
 
@@ -38,7 +38,6 @@ def setting(connection: duckdb.DuckDBPyConnection, name: str) -> object:
         ("python_enable_replacements", "false"),
         ("threads", "2"),
         ("temp_directory", ""),
-        ("disabled_filesystems", "LocalFileSystem"),
         ("access_mode", "read_only"),
     ],
 )
@@ -70,3 +69,31 @@ def test_a_missing_database_is_an_error_not_a_new_empty_one(tmp_path: Path) -> N
         open_sandbox_connection(missing, memory_limit="96MB", threads=1)
 
     assert not missing.exists()
+
+
+def test_the_local_filesystem_is_disabled_and_the_lock_is_the_last_statement(
+    snapshot: SnapshotRef, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DuckDB reads ``disabled_filesystems`` back as empty, so the statements are observed."""
+    real_connect = duckdb.connect
+    statements: list[str] = []
+
+    class Recording:
+        def __init__(self, inner: duckdb.DuckDBPyConnection) -> None:
+            self._inner = inner
+
+        def execute(self, sql: str) -> object:
+            statements.append(sql)
+            return self._inner.execute(sql)
+
+        def close(self) -> None:
+            self._inner.close()
+
+    monkeypatch.setattr(duckdb, "connect", lambda *a, **k: Recording(real_connect(*a, **k)))
+
+    open_sandbox_connection(snapshot.database_path, memory_limit="96MB", threads=1).close()
+
+    assert statements == [
+        "SET disabled_filesystems = 'LocalFileSystem'",
+        "SET lock_configuration = true",
+    ]
