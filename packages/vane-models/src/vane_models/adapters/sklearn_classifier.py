@@ -28,7 +28,7 @@ class SklearnTextClassifier:
         self,
         embedder: Embedder,
         *,
-        regularization: float = 1.0,
+        alpha: float = 1.0,
         max_iter: int = 1000,
         random_state: int = 0,
     ) -> None:
@@ -36,13 +36,13 @@ class SklearnTextClassifier:
 
         Args:
             embedder: Turns text into feature vectors.
-            regularization: Inverse regularisation strength (``C``).
+            alpha: L2 regularisation strength (scikit-learn's ``alpha``, 1 / C).
             max_iter: Solver iteration cap.
             random_state: Seed, for reproducible fits.
 
         """
         self._embedder = embedder
-        self._regularization = regularization
+        self._alpha = alpha
         self._max_iter = max_iter
         self._random_state = random_state
         self._model: LinearModel | None = None
@@ -82,7 +82,7 @@ class SklearnTextClassifier:
             raise ValueError("fit needs matching texts and labels with at least two classes")
         features = np.array(self._embedder.embed(texts), dtype=np.float64)
         regression = LogisticRegression(
-            C=self._regularization, max_iter=self._max_iter, random_state=self._random_state
+            alpha=self._alpha, max_iter=self._max_iter, random_state=self._random_state
         )
         regression.fit(features, list(labels))
         self._model = _to_linear_model(regression)
