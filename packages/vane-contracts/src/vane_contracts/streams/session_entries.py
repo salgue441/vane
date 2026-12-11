@@ -32,7 +32,7 @@ class SessionEntryV1(OperationalRecord):
         session_id: Session entered.
         driver_id: Driver who entered.
         team_id: Team the driver represented.
-        car_number: Car number used, if known.
+        car_number: Car number used, if known; zero is a number that has been raced.
         grid: Starting grid slot; zero means a pit-lane start.
         position: Final classified position, if any.
         is_classified: Whether the driver was classified, if known.
@@ -48,7 +48,7 @@ class SessionEntryV1(OperationalRecord):
     session_id: UUID
     driver_id: UUID
     team_id: UUID
-    car_number: Position | None
+    car_number: NonNegativeInt | None
     grid: NonNegativeInt | None
     position: Position | None
     is_classified: bool | None

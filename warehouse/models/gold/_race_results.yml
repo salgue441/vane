@@ -89,7 +89,9 @@ models:
       - name: team_name
         description: Name of the team the driver represented in this session.
       - name: car_number
-        description: Car number used in the session. Null when not recorded.
+        description: >
+          Car number used in the session; 0 is a real number that has been
+          raced. Null when not recorded.
       - name: grid_position
         description: >
           Starting grid slot, where 1 is pole position. 0 means the driver
@@ -176,7 +178,8 @@ models:
       - name: fastest_lap_rank
         description: >
           Rank of the driver's fastest lap among all drivers in the session,
-          where 1 is the fastest lap of the race. Null when not recorded.
+          where 1 is the fastest lap of the race. Null when not recorded or
+          when the driver set no ranked lap.
       - name: is_final
         description: >
           True when the result is official. False while a session is still

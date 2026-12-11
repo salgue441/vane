@@ -103,7 +103,7 @@ def test_grid_zero_means_pit_lane_start(make_payload: Build, validate: Validate)
     ("column", "value"),
     [
         ("grid", -1),
-        ("car_number", 0),
+        ("car_number", -1),
         ("position", 0),
         ("fastest_lap_rank", 0),
         ("time_ms", 0),
@@ -118,6 +118,12 @@ def test_out_of_range_values_are_rejected(
 
     assert result.reason is ViolationReason.INVALID_VALUE
     assert column in result.detail
+
+
+def test_car_number_zero_is_a_real_number(make_payload: Build, validate: Validate) -> None:
+    payload = make_payload("session_entries", car_number=0)
+
+    assert isinstance(validate("session_entries", payload), Valid)
 
 
 def test_zero_laps_completed_is_accepted(make_payload: Build, validate: Validate) -> None:
