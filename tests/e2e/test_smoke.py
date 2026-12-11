@@ -9,29 +9,28 @@ the warehouse is skipped by design; here the standings only have to be there.
 """
 
 import csv
-import json
-import os
-import shutil
-import time
-import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pytest
 
-from tests.compose_support import REPO, compose, isolated_env, require_docker
-from vane_runner.snapshots import resolve_current
+from tests.compose_support import REPO
+from tests.e2e.stack import (
+    REPLAY_TIMEOUT_SECONDS,
+    SNAPSHOT_TIMEOUT_SECONDS,
+    Deployment,
+    deployed,
+    query,
+    read_health,
+    replay_finished,
+    wait_for,
+)
 
 pytestmark = pytest.mark.e2e
 
 FIXTURE = REPO / "services" / "replayer" / "tests" / "fixtures" / "weekend"
-CYCLE_SECONDS = 5
-UP_TIMEOUT_SECONDS = 900
-REPLAY_TIMEOUT_SECONDS = 300
-SNAPSHOT_TIMEOUT_SECONDS = 180
 SERVICES = (
     "postgres",
     "redpanda",
@@ -52,14 +51,6 @@ class Winner:
     car_number: int
     season_year: int
     entries: int
-
-
-@dataclass(frozen=True)
-class Deployment:
-    """A running stack and the directory its snapshots appear in."""
-
-    run: Callable[..., str]
-    snapshots: Path
 
 
 def _fixture_table(name: str) -> dict[str, dict[str, str]]:
@@ -85,81 +76,18 @@ def _fixture_winner() -> Winner:
     )
 
 
-def _write_config(target: Path) -> None:
-    """Copy the committed settings, shortening the interval between runner cycles."""
-    shutil.copytree(REPO / "config", target)
-    runner = target / "pipeline-runner.yaml"
-    lines = runner.read_text(encoding="utf-8").splitlines()
-    lines = [
-        f"interval_seconds: {CYCLE_SECONDS}" if line.startswith("interval_seconds:") else line
-        for line in lines
-    ]
-    runner.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 @pytest.fixture(scope="module")
 def deployment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Deployment]:
-    require_docker()
-    workdir = tmp_path_factory.mktemp("e2e")
-    snapshots = workdir / "snapshots"
-    snapshots.mkdir()
-    _write_config(workdir / "config")
-    env = isolated_env() | {
-        "VANE_REPLAYER_DUMP_DIR": "/fixture",
-        "VANE_SNAPSHOT_HOST_DIR": str(snapshots),
-        "VANE_CONFIG_HOST_DIR": str(workdir / "config"),
-        "VANE_DATA_HOST_DIR": str(workdir),
-        "VANE_UID": str(os.getuid()),
-        "VANE_GID": str(os.getgid()),
-    }
-    env_file = workdir / "env"
-    env_file.write_text("".join(f"{key}={value}\n" for key, value in env.items()))
-    project = f"vane-e2e-{uuid.uuid4().hex[:8]}"
-
-    def run(*args: str, timeout: int = 60) -> str:
-        done = compose(project, env_file, *args, timeout=timeout)
-        if done.returncode != 0:
-            logs = compose(project, env_file, "logs", "--tail", "80", timeout=60).stdout
-            pytest.fail(f"compose {' '.join(args)} failed:\n{done.stderr}\n{logs}")
-        return done.stdout
-
-    try:
-        run("up", "-d", "--build", "--wait", "--wait-timeout", "600", timeout=UP_TIMEOUT_SECONDS)
-        yield Deployment(run=run, snapshots=snapshots)
-    finally:
-        print(compose(project, env_file, "logs", "--tail", "40", timeout=60).stdout)
-        compose(project, env_file, "down", "-v", "--remove-orphans", timeout=180)
-
-
-def _wait_for[T](what: str, probe: Callable[[], T | None], timeout: float) -> T:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        found = probe()
-        if found is not None:
-            return found
-        time.sleep(2)
-    pytest.fail(f"timed out after {timeout:.0f}s waiting for {what}")
-
-
-def _replay_finished(deployment: Deployment) -> bool | None:
-    marker = "test -f /run/vane/done && echo done || true"
-    return True if "done" in deployment.run("exec", "-T", "replayer", "sh", "-c", marker) else None
-
-
-def _query(snapshots: Path, sql: str, *parameters: object) -> list[tuple[Any, ...]]:
-    database = resolve_current(snapshots).database_path
-    with duckdb.connect(str(database), read_only=True) as connection:
-        return connection.execute(sql, list(parameters)).fetchall()
+    with deployed(tmp_path_factory.mktemp("e2e")) as stack:
+        yield stack
 
 
 def _final_snapshot(snapshots: Path, winner: Winner) -> dict[str, Any] | None:
     """Return the health record once the published snapshot holds the final race result."""
-    if not (snapshots / "CURRENT").is_file() or not (snapshots / "health.json").is_file():
+    health = read_health(snapshots)
+    if health is None or health["last_attempt"]["status"] != "success":
         return None
-    health: dict[str, Any] = json.loads((snapshots / "health.json").read_text(encoding="utf-8"))
-    if health["last_attempt"]["status"] != "success":
-        return None
-    [(final,)] = _query(
+    [(final,)] = query(
         snapshots,
         "select count(*) from mart_race_results where not is_sprint and is_final",
     )
@@ -168,21 +96,21 @@ def _final_snapshot(snapshots: Path, winner: Winner) -> dict[str, Any] | None:
 
 def test_the_fixture_weekend_reaches_a_published_gold_snapshot(deployment: Deployment) -> None:
     winner = _fixture_winner()
-    _wait_for("the replay to finish", lambda: _replay_finished(deployment), REPLAY_TIMEOUT_SECONDS)
+    wait_for("the replay to finish", lambda: replay_finished(deployment), REPLAY_TIMEOUT_SECONDS)
 
-    health = _wait_for(
+    health = wait_for(
         "a snapshot with the final race result",
         lambda: _final_snapshot(deployment.snapshots, winner),
         SNAPSHOT_TIMEOUT_SECONDS,
     )
 
-    winners = _query(
+    winners = query(
         deployment.snapshots,
         "select driver_name, car_number, season_year from mart_race_results where is_win",
     )
     assert winners == [(winner.driver_name, winner.car_number, winner.season_year)]
     for table in ("mart_driver_standings", "mart_team_standings"):
-        [(rows,)] = _query(deployment.snapshots, f"select count(*) from {table}")
+        [(rows,)] = query(deployment.snapshots, f"select count(*) from {table}")
         assert rows > 0, f"{table} is empty"
     assert health["last_success"] is not None
     assert health["dlq_counts"] == {}
