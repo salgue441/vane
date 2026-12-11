@@ -1,10 +1,10 @@
 import pyarrow as pa
 import pytest
-from vane_contracts.catalog import default_registry
-from vane_contracts.domain.registry import ContractRegistry
 
 from vane_consumer.adapters.arrow_schema import arrow_type, bronze_schema
 from vane_consumer.domain.fields import FieldKind
+from vane_contracts.catalog import default_registry
+from vane_contracts.domain.registry import ContractRegistry
 
 UTC_US = pa.timestamp("us", tz="UTC")
 
