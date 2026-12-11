@@ -4,6 +4,8 @@ import pytest
 
 from warehouse.tests_py.dbt_harness import DbtRun, query
 
+pytestmark = pytest.mark.integration
+
 TABLES = [
     "circuits",
     "drivers",

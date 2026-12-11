@@ -8,6 +8,8 @@ from warehouse.tests_py.bronze import Event, build_events, write_bronze
 from warehouse.tests_py.dbt_harness import DbtRun, query, run_dbt
 from warehouse.tests_py.paths import FIXTURE_DIR
 
+pytestmark = pytest.mark.integration
+
 CASES = {
     # status, is_classified, grid, position -> expected is_dnf, positions_gained
     "lapped_unclassified": ("lapped", False, 5, 12, True, -7),
@@ -46,7 +48,7 @@ def edge_build(tmp_path_factory: pytest.TempPathFactory) -> tuple[DbtRun, dict[s
     write_bronze(root / "bronze", events)
     write_bronze(root / "bronze", changed, first_offset=50_000)
     run = run_dbt(
-        ["build", "--select", "+mart_race_results"],
+        ["run", "--select", "+mart_race_results"],
         bronze_root=root / "bronze",
         workdir=root / "run",
     )

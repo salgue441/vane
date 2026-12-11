@@ -3,8 +3,12 @@
 import statistics
 from collections import defaultdict
 
+import pytest
+
 from warehouse.tests_py.dbt_harness import DbtRun, query
 from warehouse.tests_py.fixture_csv import entries_of, lap_ms, read_table
+
+pytestmark = pytest.mark.integration
 
 LONG_STOP_MS = 60_000
 

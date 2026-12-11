@@ -10,6 +10,8 @@ from warehouse.tests_py.dbt_harness import DbtRun, query, run_dbt
 from warehouse.tests_py.fixture_csv import best_lap_ms, driver_names, entries_of
 from warehouse.tests_py.paths import FIXTURE_DIR
 
+pytestmark = pytest.mark.integration
+
 
 def _positions(session_type: str) -> dict[str, int]:
     return {e["driver"]: int(e["position"]) for e in entries_of(session_type) if e["position"]}

@@ -8,6 +8,8 @@ from warehouse.tests_py.bronze import BASE_TIME, build_events, write_bronze
 from warehouse.tests_py.dbt_harness import DbtRun, query, run_dbt
 from warehouse.tests_py.paths import FIXTURE_DIR
 
+pytestmark = pytest.mark.integration
+
 LATER = BASE_TIME.replace(hour=13)
 
 

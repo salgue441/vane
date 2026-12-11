@@ -2,8 +2,12 @@
 
 from decimal import Decimal
 
+import pytest
+
 from warehouse.tests_py.dbt_harness import DbtRun, query
 from warehouse.tests_py.fixture_csv import driver_names, entries_of
+
+pytestmark = pytest.mark.integration
 
 FINISHED_STATUSES = {"0", "1"}
 

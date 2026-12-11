@@ -2,13 +2,22 @@
 
 import statistics
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any
 
-from warehouse.tests_py.dbt_harness import DbtRun, query
+import pytest
+
+from warehouse.tests_py.bronze import build_events, write_bronze
+from warehouse.tests_py.dbt_harness import DbtRun, query, run_dbt
 from warehouse.tests_py.fixture_csv import driver_names, entries_of, lap_ms, read_table
+from warehouse.tests_py.paths import FIXTURE_DIR
+
+pytestmark = pytest.mark.integration
 
 NEUTRALISED_RATIO = 1.10
 SLOW_RATIO = 1.10
+SLOWED_LAP = 10
 
 
 @dataclass
@@ -24,23 +33,18 @@ def _round_half_up(value: float) -> int:
     return int(value + 0.5)
 
 
-def _oracle(session_type: str) -> dict[str, Expected]:
-    entries = {e["id"]: e for e in entries_of(session_type)}
-    lap_numbers = {lap["id"]: int(lap["number"]) for lap in read_table("lap")}
+def _pit_laps(
+    entries: dict[str, dict[str, Any]], lap_numbers: dict[str, int]
+) -> dict[str, set[int]]:
     pits: dict[str, set[int]] = defaultdict(set)
     for stop in read_table("pitstop"):
         if stop["session_entry_id"] in entries:
             number = lap_numbers[stop["lap_id"]]
             pits[stop["session_entry_id"]].update({number, number + 1})
-    laps = [lap for lap in read_table("lap") if lap["session_entry_id"] in entries]
-    result = {entry_id: Expected() for entry_id in entries}
-    valid: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    for lap in laps:
-        result[lap["session_entry_id"]].total += 1
-        if lap["time"] and lap["is_deleted"] != "t" and lap_ms(lap["time"]) > 0:
-            number, time = int(lap["number"]), lap_ms(lap["time"])
-            valid[lap["session_entry_id"]].append((number, time))
-            result[lap["session_entry_id"]].times.append(time)
+    return pits
+
+
+def _neutralised(valid: dict[str, list[tuple[int, int]]]) -> set[int]:
     by_lap: dict[int, list[int]] = defaultdict(list)
     for timed in valid.values():
         for number, time in timed:
@@ -48,13 +52,28 @@ def _oracle(session_type: str) -> dict[str, Expected]:
                 by_lap[number].append(time)
     field_median = {n: statistics.median(ts) for n, ts in by_lap.items()}
     typical = statistics.median(field_median.values())
-    neutral = {n for n, m in field_median.items() if m > NEUTRALISED_RATIO * typical}
+    return {n for n, m in field_median.items() if m > NEUTRALISED_RATIO * typical}
+
+
+def _oracle(session_type: str) -> dict[str, Expected]:
+    entries = {e["id"]: e for e in entries_of(session_type)}
+    laps = [lap for lap in read_table("lap") if lap["session_entry_id"] in entries]
+    lap_numbers = {lap["id"]: int(lap["number"]) for lap in laps}
+    pits = _pit_laps(entries, lap_numbers)
+    result = {entry_id: Expected() for entry_id in entries}
+    valid: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    for lap in laps:
+        result[lap["session_entry_id"]].total += 1
+        if lap["time"] and lap["is_deleted"] != "t" and lap_ms(lap["time"]) > 0:
+            time = lap_ms(lap["time"])
+            valid[lap["session_entry_id"]].append((int(lap["number"]), time))
+            result[lap["session_entry_id"]].times.append(time)
+    neutral = _neutralised(valid)
     for entry_id, timed in valid.items():
         kept = [t for n, t in timed if n > 1 and n not in pits[entry_id] and n not in neutral]
-        if not kept:
-            continue
-        median = statistics.median(kept)
-        result[entry_id].clean = [t for t in kept if t <= SLOW_RATIO * median]
+        if kept:
+            median = statistics.median(kept)
+            result[entry_id].clean = [t for t in kept if t <= SLOW_RATIO * median]
     return result
 
 
@@ -100,3 +119,44 @@ def test_the_first_lap_and_pit_laps_are_not_clean(fixture_build: DbtRun) -> None
         "select max(clean_lap_count - (total_laps - 1)) from gold.mart_lap_pace",
     )
     assert rows[0][0] <= 0
+
+
+def test_a_lap_slow_for_the_whole_field_is_neutralised(
+    fixture_build: DbtRun, tmp_path: Path
+) -> None:
+    """A safety-car-like lap (every driver 60 percent slower) leaves the clean laps."""
+    events = build_events(FIXTURE_DIR)
+    race = next(e for e in events if e.table == "sessions" and e.values["type"] == "R")
+    race_entries = {
+        e.values["id"]
+        for e in events
+        if e.table == "session_entries" and e.values["session_id"] == race.values["id"]
+    }
+    slowed = [
+        replace(
+            e,
+            op="u",
+            lsn=e.lsn + 100_000,
+            values={**e.values, "lap_time_ms": int(e.values["lap_time_ms"] * 1.6)},
+        )
+        for e in events
+        if e.table == "laps"
+        and e.values["session_entry_id"] in race_entries
+        and e.values["lap_number"] == SLOWED_LAP
+        and e.values["lap_time_ms"]
+    ]
+    write_bronze(tmp_path / "bronze", events)
+    write_bronze(tmp_path / "bronze", slowed, first_offset=50_000)
+    run = run_dbt(["build"], bronze_root=tmp_path / "bronze", workdir=tmp_path / "run")
+    assert run.success, run.failures()
+    sql = (
+        "select result_id, clean_lap_count from gold.mart_lap_pace "
+        "where session_type = 'R' order by result_id"
+    )
+    base = dict(query(fixture_build.database, sql))
+    after = dict(query(run.database, sql))
+    assert slowed
+    lower = [k for k in base if after[k] < base[k]]
+    # Drivers whose lap was already excluded (pit stop, slow) keep their count.
+    assert len(lower) >= len(slowed) // 2
+    assert all(after[k] <= base[k] for k in base)

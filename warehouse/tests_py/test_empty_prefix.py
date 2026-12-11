@@ -10,6 +10,8 @@ from warehouse.tests_py.dbt_harness import query, run_dbt
 from warehouse.tests_py.paths import FIXTURE_DIR
 from warehouse.tests_py.test_silver import TABLES
 
+pytestmark = pytest.mark.integration
+
 GOLD_MODELS = [
     "dim_circuits",
     "dim_drivers",
