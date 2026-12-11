@@ -110,6 +110,36 @@ _PAYLOADS: dict[str, Payload] = {
         "position": 1,
         "wins": 9,
     },
+    "stints": {
+        "session_entry_id": "22222222-2222-4222-8222-222222222222",
+        "stint_number": 1,
+        "compound": "SOFT",
+        "lap_start": 1,
+        "lap_end": 17,
+        "tyre_age_at_start": 3,
+    },
+    "race_control_messages": {
+        "session_id": "22222222-2222-4222-8222-222222222222",
+        "recorded_at": "2024-03-09T17:14:05+00:00",
+        "category": "SafetyCar",
+        "message": "SAFETY CAR DEPLOYED",
+        "flag": None,
+        "scope": None,
+        "sector": None,
+        "driver_number": None,
+        "lap_number": 7,
+    },
+    "weather_samples": {
+        "session_id": "22222222-2222-4222-8222-222222222222",
+        "recorded_at": "2024-03-09T17:14:05.123000+00:00",
+        "air_temperature_c": "25.80",
+        "track_temperature_c": "35.10",
+        "humidity_pct": "48.00",
+        "pressure_mbar": "1011.20",
+        "rainfall": False,
+        "wind_direction_deg": 211,
+        "wind_speed_mps": "2.60",
+    },
 }
 
 

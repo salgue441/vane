@@ -13,7 +13,7 @@ type PositiveMs = Annotated[int, Field(gt=0)]
 type NonNegativeInt = Annotated[int, Field(ge=0)]
 
 
-def _exact_decimal(value: object) -> object:
+def exact_decimal(value: object) -> object:
     """Turn a JSON string into a Decimal and refuse floats.
 
     Strict validation needs a real Decimal once a validator has run, and a
@@ -33,12 +33,12 @@ def _exact_decimal(value: object) -> object:
 
 type Points62 = Annotated[
     Decimal,
-    BeforeValidator(_exact_decimal),
+    BeforeValidator(exact_decimal),
     Field(ge=0, max_digits=6, decimal_places=2),
 ]
 type Points72 = Annotated[
     Decimal,
-    BeforeValidator(_exact_decimal),
+    BeforeValidator(exact_decimal),
     Field(ge=0, max_digits=7, decimal_places=2),
 ]
 

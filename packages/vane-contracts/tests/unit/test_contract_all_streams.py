@@ -21,7 +21,11 @@ STREAMS = [
     "pit_stops",
     "reference_driver_standings",
     "reference_team_standings",
+    "stints",
+    "race_control_messages",
+    "weather_samples",
 ]
+TELEMETRY_STREAMS = ["telemetry_car", "telemetry_position"]
 
 
 def _violation(validate: Validate, stream: str, payload: Payload) -> Violation:
@@ -30,8 +34,8 @@ def _violation(validate: Validate, stream: str, payload: Payload) -> Violation:
     return result
 
 
-def test_default_registry_holds_exactly_the_operational_streams() -> None:
-    assert default_registry().streams() == frozenset(STREAMS)
+def test_default_registry_holds_exactly_the_operational_and_telemetry_streams() -> None:
+    assert default_registry().streams() == frozenset(STREAMS + TELEMETRY_STREAMS)
 
 
 def test_fixtures_cover_every_stream(stream_names: tuple[str, ...]) -> None:
