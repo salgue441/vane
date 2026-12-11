@@ -34,3 +34,6 @@ warehouse/logs/
 
 # Published snapshots and working databases
 var/
+# Local run output (dbt work database, lint scratch)
+var/
+warehouse/.user.yml
