@@ -95,7 +95,7 @@ def test_fetch_is_a_no_op_when_the_hash_directory_exists(tmp_path: Path) -> None
 def test_fetch_rejects_a_download_that_does_not_match_the_listing(tmp_path: Path) -> None:
     http = FakeHttp(ARCHIVE, sha256="0" * 64)
 
-    with pytest.raises(ChecksumMismatchError, match="expected 0{64}"):
+    with pytest.raises(ChecksumMismatchError, match=r"expected 0{64}"):
         fetch_dump(http, tmp_path)
 
     assert list((tmp_path / "jolpica").iterdir()) == []
@@ -105,7 +105,7 @@ def test_failed_download_leaves_nothing_behind(tmp_path: Path) -> None:
     class Failing(FakeHttp):
         def download(self, url: str, destination: Path) -> None:
             destination.write_bytes(b"partial")
-            raise ConnectionError("reset")
+            raise ConnectionError(url)
 
     with pytest.raises(ConnectionError):
         fetch_dump(Failing(ARCHIVE), tmp_path)
@@ -144,3 +144,14 @@ def test_latest_dump_dir_is_the_most_recently_fetched(tmp_path: Path) -> None:
 def test_latest_dump_dir_without_a_fetch_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make data"):
         latest_dump_dir(tmp_path)
+
+
+def test_an_archive_that_unpacks_too_large_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("vane_replayer.app.fetch._MAX_UNPACKED_BYTES", 3)
+
+    with pytest.raises(ValueError, match="allowed size"):
+        fetch_dump(FakeHttp(ARCHIVE), tmp_path)
+
+    assert list((tmp_path / "jolpica").iterdir()) == []

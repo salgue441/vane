@@ -105,3 +105,14 @@ def test_loading_without_a_fetched_dump_says_how_to_get_one(
 
     assert status == 1
     assert "make data" in capsys.readouterr().err
+
+
+def test_console_entry_point_exits_with_the_command_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli, "main", lambda: 7)
+
+    with pytest.raises(SystemExit) as raised:
+        cli.run()
+
+    assert raised.value.code == 7
