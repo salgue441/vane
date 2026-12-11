@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs agent ask telemetry
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs agent ask telemetry eval eval-snapshot eval-selftest
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 # Stopping and inspecting cover every profile, so nothing is left running.
@@ -120,6 +120,25 @@ data: ## Download the Jolpica CSV dump into VANE_DATA_DIR (default data/)
 
 telemetry: ## Download OpenF1 data for the races in config/replayer.yaml (needs `make data`)
 	uv run vane-replayer fetch-telemetry
+
+# The benchmark reads a snapshot of the full dump: the newest one under
+# $(DATA_DIR)/jolpica, or EVAL_DUMP=/path/to/csvs.
+EVAL_DUMP ?= $(shell ls -td $(DATA_DIR)/jolpica/*/ 2>/dev/null | head -1)
+
+eval-snapshot: ## Build the frozen eval snapshot and check the golden cases against it
+	@test -n "$(EVAL_DUMP)" || { echo "make eval: no dump. Run 'make data' first, or set EVAL_DUMP." >&2; exit 1; }
+	uv run vane-eval snapshot --dump $(EVAL_DUMP)
+	uv run vane-eval verify
+
+eval: eval-snapshot ## Benchmark the agent (MODELS="a b": Ollama models; default: the configured one)
+ifeq ($(MODELS),)
+	uv run vane-eval run $(ARGS)
+else
+	for model in $(MODELS); do uv run vane-eval run --model $$model $(ARGS) || exit 1; done
+endif
+
+eval-selftest: ## Test the eval harness with a scripted model on the fixture weekend
+	uv run vane-eval selftest
 
 clean: ## Remove caches and build output
 	rm -rf .mypy_cache .ruff_cache .pytest_cache .hypothesis .coverage coverage.xml htmlcov dist
