@@ -289,7 +289,7 @@ services:
     image: vane/pipeline-runner:${VANE_IMAGE_TAG:-dev}
     mem_limit: 1536m
     # Runs as the host user so the snapshot directory on the host is writable
-    # and readable by both sides; the future agent mounts it read-only.
+    # and readable by both sides; the analytics agent mounts it read-only.
     user: "${VANE_UID:-10001}:${VANE_GID:-10001}"
     depends_on:
       bucket-init:
