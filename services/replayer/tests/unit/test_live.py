@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
 
@@ -198,3 +200,48 @@ def test_a_season_with_no_data_replays_nothing() -> None:
 
     assert harness.store.table(Table.SESSIONS) == []
     assert harness.store.table(Table.DRIVERS) != []
+
+
+class TransactionalStore(FakeStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.depth = 0
+        self.transactions = 0
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        self.depth += 1
+        self.transactions += 1
+        try:
+            yield
+        finally:
+            self.depth -= 1
+
+
+class CheckingProgress(MemoryProgress):
+    def __init__(self, store: TransactionalStore) -> None:
+        super().__init__()
+        self.store = store
+        self.saved_outside_transaction = 0
+
+    def save(self, progress: Progress) -> None:
+        if self.store.depth == 0:
+            self.saved_outside_transaction += 1
+        super().save(progress)
+
+
+def test_each_batch_and_its_progress_are_written_in_one_transaction() -> None:
+    store = TransactionalStore()
+    progress = CheckingProgress(store)
+
+    LiveReplay(
+        reader=CsvDumpReader(FIXTURE),
+        store=store,
+        progress=progress,
+        settings=SettingsStore(ReplayerSettings, StubSource({"live_season": 2024})),
+        sleeper=RecordingSleeper(),
+        clock=StepClock(),
+    ).run()
+
+    assert store.transactions > 1000
+    assert progress.saved_outside_transaction == 0
