@@ -10,7 +10,7 @@ from vane_replayer.app.backfill import BulkWriter, load_reference
 from vane_replayer.app.catalog import Catalog
 from vane_replayer.app.pacer import Pacer
 from vane_replayer.app.schedule import ScheduledSession, build_schedule
-from vane_replayer.domain.events import Event, Update, Upsert
+from vane_replayer.domain.events import Event, Upsert
 from vane_replayer.domain.progress import Progress
 from vane_replayer.domain.settings import ReplayerSettings
 from vane_replayer.ports.dump import DumpReader
@@ -119,5 +119,5 @@ class LiveReplay:
         for event in batch:
             if isinstance(event, Upsert):
                 self._store.upsert(event.row.table, [event.row])
-            elif isinstance(event, Update):
+            else:
                 self._store.update(event.table, event.row_id, event.changes)

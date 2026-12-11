@@ -18,7 +18,7 @@ type Opener = Callable[[Request, float], IO[bytes]]
 _TIMEOUT_SECONDS = 60.0
 
 
-def _open(request: Request, timeout: float) -> IO[bytes]:
+def _open(request: Request, timeout: float) -> IO[bytes]:  # pragma: no cover - network call
     response: IO[bytes] = urlopen(request, timeout=timeout)  # noqa: S310 - scheme is checked
     return response
 
