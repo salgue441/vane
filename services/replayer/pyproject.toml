@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vane-replayer = "vane_replayer.main:main"
+vane-replayer = "vane_replayer.main:run"
 
 [dependency-groups]
 dev = [
