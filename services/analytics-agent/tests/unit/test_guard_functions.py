@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterable
 
+import duckdb
 import pytest
 from sqlglot import exp
 
@@ -7,6 +8,7 @@ from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.guard_functions import (
     bounds_string_growth,
     calls_no_forbidden_function,
+    function_name,
     passes_no_path_to_unknown_functions,
 )
 from vane_agent.domain.guard_parse import parse_single
@@ -175,3 +177,18 @@ def test_calls_that_can_build_a_huge_string_are_forbidden(sql: str, catalog: Cat
 )
 def test_bounded_padding_repeating_and_formatting_pass(sql: str, catalog: Catalog) -> None:
     assert run(bounds_string_growth, sql, catalog) == set()
+
+
+KELVIN_KURTOSIS = "\N{KELVIN SIGN}urtosis"
+
+
+def test_a_function_name_is_folded_like_duckdb_folds_it() -> None:
+    calls = parse_single(f'SELECT "{KELVIN_KURTOSIS}"(1), KURTOSIS(1)').find_all(exp.Func)
+
+    assert [function_name(call) for call in calls] == [KELVIN_KURTOSIS, "kurtosis"]
+
+
+def test_the_engine_does_not_resolve_a_non_ascii_name_to_a_builtin() -> None:
+    """Why str.lower is wrong for names: it maps the Kelvin sign onto k, DuckDB does not."""
+    with pytest.raises(duckdb.CatalogException):
+        duckdb.connect().execute(f'SELECT "{KELVIN_KURTOSIS}"(1)')
