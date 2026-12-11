@@ -51,7 +51,7 @@ ignore = ["D203", "D213", "D104", "D105", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "D", "PLR2004", "ANN401"]
-"warehouse/tests_py/**" = ["S101", "D", "PLR2004", "ANN401"]
+"warehouse/tests_py/**" = ["S101", "S608", "D", "PLR2004", "ANN401"]
 # Integration tests drive the docker CLI with fixed argument lists and insert
 # synthetic constants; neither involves untrusted input.
 "tests/integration/**" = ["S603", "S607", "S608"]
