@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from itertools import batched
 from pathlib import Path
@@ -81,10 +82,24 @@ def row_values(row: Row) -> dict[str, Any]:
     values: dict[str, Any] = {}
     for field in fields(row):
         value = getattr(row, field.name)
-        values[field.name] = value.value if isinstance(value, Enum) else value
+        values[field.name] = stored_value(value)
     values["created_at"] = ROW_TIMESTAMP
     values["updated_at"] = ROW_TIMESTAMP
     return values
+
+
+def stored_value(value: object) -> object:
+    """Return a value as Postgres would store and Debezium would emit it.
+
+    Enums become their string value; decimals are rounded half away from zero
+    to the two places of ``numeric(_, 2)``, because the source dump carries
+    float noise such as ``1.1400000000000001``.
+    """
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Decimal):
+        return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return value
 
 
 def build_events(dump_dir: Path) -> list[Event]:
