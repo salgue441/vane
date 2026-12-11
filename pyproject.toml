@@ -61,6 +61,12 @@ python_version = "3.13"
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 
+# dbt-duckdb's connection manager is untyped; the runner's dbt adapter is the
+# only module that calls it.
+[[tool.mypy.overrides]]
+module = ["vane_runner.adapters.dbt_runner"]
+disallow_untyped_calls = false
+
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 testpaths = ["packages", "services", "tests"]
