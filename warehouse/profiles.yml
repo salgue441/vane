@@ -1,0 +1,26 @@
+# Everything here comes from environment variables: dbt profiles cannot read --vars.
+# The target is `s3` when VANE_S3_ENDPOINT is set and `local` otherwise; the S3
+# credentials live in the profile so they never appear in dbt's SQL logs.
+vane:
+  target: "{{ 's3' if env_var('VANE_S3_ENDPOINT', '') else 'local' }}"
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('VANE_WORK_DB', 'var/work/vane.duckdb') }}"
+      schema: gold
+      threads: "{{ env_var('VANE_DBT_THREADS', '4') | as_number }}"
+    s3:
+      type: duckdb
+      path: "{{ env_var('VANE_WORK_DB', 'var/work/vane.duckdb') }}"
+      schema: gold
+      threads: "{{ env_var('VANE_DBT_THREADS', '4') | as_number }}"
+      extensions:
+        - httpfs
+      secrets:
+        - type: s3
+          key_id: "{{ env_var('VANE_S3_ACCESS_KEY', '') }}"
+          secret: "{{ env_var('VANE_S3_SECRET_KEY', '') }}"
+          endpoint: "{{ env_var('VANE_S3_ENDPOINT', '') | replace('https://', '') | replace('http://', '') }}"
+          url_style: path
+          use_ssl: "{{ 'true' if env_var('VANE_S3_ENDPOINT', '').startswith('https://') else 'false' }}"
+          region: "{{ env_var('VANE_S3_REGION', 'us-east-1') }}"

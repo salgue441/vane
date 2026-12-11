@@ -1,0 +1,34 @@
+name: vane
+version: "0.1.0"
+profile: vane
+config-version: 2
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+target-path: "target"
+log-path: "logs"
+packages-install-path: "dbt_packages"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+vars:
+  # Root of the Bronze layer: an s3:// URL or a local directory holding
+  # <table>/dt=YYYY-MM-DD/*.parquet. Tests pass a local directory.
+  bronze_root: "{{ env_var('VANE_BRONZE_ROOT', 's3://' ~ env_var('VANE_S3_BUCKET', 'bronze')) }}"
+
+models:
+  vane:
+    silver:
+      +materialized: table
+      +schema: silver
+    gold:
+      +materialized: table
+      +schema: gold
+
+seeds:
+  vane:
+    +schema: silver
+
+on-run-start:
+  - "{{ check_bronze_access() }}"
