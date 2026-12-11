@@ -45,7 +45,7 @@ def build_chat_model(
     """
     model: ChatModel = registry.create_chat(settings.chat, env)
     if recorder is not None:
-        costing = CostingRecorder(recorder, _price_table(settings))
+        costing = CostingRecorder(recorder, price_table(settings))
         model = MeteredChatModel(
             model, costing, model=settings.chat.model, provider=settings.chat.provider
         )
@@ -99,7 +99,8 @@ def _policy(retry: RetrySettings) -> RetryPolicy:
     return RetryPolicy(retry.max_attempts, retry.base_delay_seconds, retry.max_delay_seconds)
 
 
-def _price_table(settings: ModelsSettings) -> PriceTable:
+def price_table(settings: ModelsSettings) -> PriceTable:
+    """Return the prices of ``settings`` as a lookup table."""
     return PriceTable(
         {
             key: Price(Decimal(p.input_per_mtok), Decimal(p.output_per_mtok))

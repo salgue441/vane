@@ -30,3 +30,10 @@ def test_price_must_be_non_negative() -> None:
 
 def test_lookup_key_is_provider_slash_model() -> None:
     assert PriceTable({}).key("a", "b") == "a/b"
+
+
+def test_a_quote_tells_an_unpriced_model_from_a_free_one() -> None:
+    table = PriceTable({"ollama/free": Price(Decimal(0), Decimal(0))})
+
+    assert table.quote("ollama", "free", Usage(10, 10)) == Decimal(0)
+    assert table.quote("ollama", "unlisted", Usage(10, 10)) is None

@@ -40,9 +40,17 @@ class PriceTable:
 
     def cost(self, provider: str, model: str, usage: Usage) -> Decimal:
         """Cost of ``usage`` on the given model; zero when it has no price."""
+        quoted = self.quote(provider, model, usage)
+        return Decimal(0) if quoted is None else quoted
+
+    def quote(self, provider: str, model: str, usage: Usage) -> Decimal | None:
+        """Cost of ``usage``, or None when the model has no price.
+
+        For reports that must not present a missing price as a free call.
+        """
         price = self._prices.get(self.key(provider, model))
         if price is None:
-            return Decimal(0)
+            return None
         return (
             price.input_per_mtok * usage.input_tokens + price.output_per_mtok * usage.output_tokens
         ) / _MILLION
