@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data replay-status check-data dbt-build dbt-test dbt-docs
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
@@ -70,6 +70,9 @@ build: .env ## Build the service images
 up: .env check-data ## Build images, start the stack and wait until it is healthy (FIXTURE=1: fixture data)
 	mkdir -p $(SNAPSHOT_DIR)
 	$(COMPOSE) up -d --build --wait --wait-timeout 600
+
+dlq-replay: .env ## Land the dead letters that pass now (ARGS="--drop-column TABLE.COLUMN")
+	$(COMPOSE) exec -T contract-consumer vane-consumer dlq-replay $(ARGS)
 
 replay-status: .env ## Show replay progress, row counts and the current snapshot
 	@COMPOSE="$(COMPOSE)" SNAPSHOT_DIR="$(SNAPSHOT_DIR)" infra/scripts/replay-status.sh

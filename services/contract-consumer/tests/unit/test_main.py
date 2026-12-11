@@ -7,6 +7,7 @@ import pytest
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
 from vane_consumer import main as entry
+from vane_consumer.app.dlq_replay import ReplayReport
 from vane_consumer.app.ingest import IngestService
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.main import (
@@ -58,7 +59,7 @@ def test_main_reports_a_missing_environment_variable(
 ) -> None:
     for name in ENV:
         monkeypatch.delenv(name, raising=False)
-    assert main() == 2
+    assert main([]) == 2
     assert "VANE_KAFKA_BOOTSTRAP" in capsys.readouterr().err
 
 
@@ -86,3 +87,31 @@ def test_serve_polls_and_beats_as_the_environment_asks(
     assert entry.serve(read_environment(env), tmp_path, threading.Event(), env) == 0
     assert seen == {"poll": True}
     assert beat_file.is_file()
+
+
+def test_dlq_replay_reports_what_it_did(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    seen: list[tuple[str, ...]] = []
+
+    def replaying(_env: ServiceEnvironment, drop: tuple[str, ...]) -> ReplayReport:
+        seen.append(drop)
+        return ReplayReport(2, {"pit_stops": 2})
+
+    monkeypatch.setattr(entry, "replay_dead_letters", replaying)
+
+    assert main(["dlq-replay", "--drop-column", "pit_stops.chaos_drift"]) == 0
+    assert seen == [("pit_stops.chaos_drift",)]
+    assert "landed: pit_stops=2" in capsys.readouterr().out
+
+
+def test_dlq_replay_refuses_a_bad_column(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+
+    assert main(["dlq-replay", "--drop-column", "laps.lap_number"]) == 2
+    assert "part of the contract" in capsys.readouterr().err

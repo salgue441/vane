@@ -1,12 +1,12 @@
 """In-memory doubles and message builders for tests of code using the ports."""
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from vane_consumer.domain.bronze import BronzeBatch
-from vane_consumer.domain.dlq import DeadLetterBatch
+from vane_consumer.domain.dlq import DeadLetterBatch, DlqRecord
 from vane_consumer.domain.messages import RawMessage, TopicPartition
 
 CIRCUITS = "vane.f1.circuits"
@@ -130,6 +130,52 @@ class FakeDeadLetterSink:
             msg = "dlq send failed"
             raise ConnectionError(msg)
         self.delivered.append(batch)
+
+
+class FakeDlqArchive:
+    """Dead-letter objects held in memory."""
+
+    def __init__(self, contents: Mapping[str, Sequence[DlqRecord]]) -> None:
+        """Serve ``contents``, key to records."""
+        self.contents = dict(contents)
+
+    def keys(self) -> Iterable[str]:
+        """Return every key."""
+        return list(self.contents)
+
+    def read(self, key: str) -> Sequence[DlqRecord]:
+        """Return the records stored under ``key``."""
+        return self.contents[key]
+
+
+class FakeReplayLanding:
+    """Keeps replayed batches by key and counts the writes."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.objects: dict[str, BronzeBatch] = {}
+        self.writes = 0
+
+    def exists(self, key: str) -> bool:
+        """Whether something was written under ``key``."""
+        return key in self.objects
+
+    def write(self, key: str, batch: BronzeBatch) -> None:
+        """Store the batch."""
+        self.writes += 1
+        self.objects[key] = batch
+
+
+class FakeLapHistory:
+    """A fixed list of lap events."""
+
+    def __init__(self, events: Sequence[tuple[str, Mapping[str, object]]] = ()) -> None:
+        """Serve ``events`` in order."""
+        self._events = list(events)
+
+    def laps(self) -> Iterable[tuple[str, Mapping[str, object]]]:
+        """Return the events."""
+        return self._events
 
 
 def circuit_row(number: int) -> dict[str, Any]:
