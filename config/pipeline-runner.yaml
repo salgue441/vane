@@ -1,0 +1,6 @@
+# Pipeline runner settings. interval_seconds and keep_snapshots are reloaded on
+# file change or SIGHUP; gold_schema and dbt_vars are read once at start-up.
+interval_seconds: 60     # time between the starts of two cycles
+keep_snapshots: 5        # newest published snapshots to retain
+gold_schema: gold        # dbt schema whose models are published
+dbt_vars: {}             # variables passed to every dbt build
