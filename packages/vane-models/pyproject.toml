@@ -1,0 +1,22 @@
+[project]
+name = "vane-models"
+version = "0.1.0"
+description = "Provider-agnostic model ports, adapters and registry for Vane"
+authors = [{ name = "salgue441" }]
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "anthropic>=0.40.0",
+    "httpx>=0.28.0",
+    "numpy>=2.0.0",
+    "pydantic>=2.14.4",
+    "scikit-learn>=1.5.0",
+    "vane-config",
+]
+
+[tool.uv.sources]
+vane-config = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
