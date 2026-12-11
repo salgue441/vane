@@ -18,7 +18,10 @@ lint: ## Lint and check formatting
 	uv run ruff check .
 
 typecheck: ## Static type check (strict)
-	uv run mypy
+	uv run mypy packages/*/src services/*/src
+	@for tests in packages/*/tests services/*/tests tests; do \
+		echo "mypy $$tests"; uv run mypy $$tests || exit 1; \
+	done
 
 arch: ## Enforce layer dependency rules
 	uv run lint-imports

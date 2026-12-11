@@ -59,7 +59,6 @@ strict = true
 python_version = "3.13"
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["packages/*/src", "packages/*/tests", "services/*/src", "services/*/tests", "tests"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
