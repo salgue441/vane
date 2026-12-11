@@ -39,8 +39,8 @@ Telemetry and the eval harness are not built yet. See the [roadmap](#status).
 - **Classical models before language models.** Retrieval uses BM25 and anomaly
   detection uses scikit-learn. A language model is used only where it earns it.
 - **Provider-agnostic model ports.** The agent depends on a model port, with
-  planned Ollama, Anthropic and OpenAI-compatible adapters and a scripted model
-  for deterministic tests.
+  Ollama, Anthropic and OpenAI-compatible adapters and a scripted model for
+  deterministic tests.
 - **Hot-reloadable settings.** Services pick up a changed YAML file without a
   restart. Invalid edits are rejected and the last good snapshot stays in force.
 - **Value-level evals.** The harness checks the values the agent returns
