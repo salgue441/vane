@@ -58,8 +58,7 @@ def _table(result: QueryResult) -> str:
         "|" + "---|" * len(result.columns),
     ]
     lines += [
-        "| " + " | ".join(_cell(value) for value in row) + " |"
-        for row in result.rows[:_SHOWN_ROWS]
+        "| " + " | ".join(_cell(value) for value in row) + " |" for row in result.rows[:_SHOWN_ROWS]
     ]
     return "\n".join(lines)
 

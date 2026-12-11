@@ -16,7 +16,9 @@ logger = logging.getLogger(__name__)
 class DirectorySnapshots:
     """Reads the snapshot directory; it never writes to it."""
 
-    def __init__(self, directory: Path, *, gold_schema: str = "gold", cached_catalogs: int = 4):
+    def __init__(
+        self, directory: Path, *, gold_schema: str = "gold", cached_catalogs: int = 4
+    ) -> None:
         """Read from ``directory``.
 
         Args:

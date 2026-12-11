@@ -27,9 +27,7 @@ def result(*rows: tuple[object, ...], truncated: bool = False) -> QueryResult:
     ],
     ids=["fine", "empty", "all null", "one null", "two null rows", "cut", "as many as the limit"],
 )
-def test_suspicious_results_get_a_caveat(
-    given: QueryResult, expected: tuple[Caveat, ...]
-) -> None:
+def test_suspicious_results_get_a_caveat(given: QueryResult, expected: tuple[Caveat, ...]) -> None:
     assert result_caveats(given, enforced_limit=3) == expected
 
 
