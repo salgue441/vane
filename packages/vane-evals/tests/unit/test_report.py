@@ -1,4 +1,6 @@
 import json
+from dataclasses import replace
+from decimal import Decimal
 
 from vane_evals.domain.cases import Behaviour, Split
 from vane_evals.domain.outcomes import CaseResult
@@ -42,3 +44,46 @@ def test_failures_are_listed_for_the_development_split_only() -> None:
     assert "| broke | refuse | error | - | ModelTimeoutError: slow \\| x |" in failures
     assert "secret" not in failures
     assert "| right |" not in failures
+
+
+def priced(cost: Decimal | None) -> list[CaseResult]:
+    return [
+        replace(RESULTS[0], model_calls=2, input_tokens=300, output_tokens=40, cost=cost),
+        replace(RESULTS[1], model_calls=1, input_tokens=100, output_tokens=10, cost=cost),
+    ]
+
+
+def test_tokens_and_cost_are_reported_for_the_model() -> None:
+    results = priced(Decimal("0.0015"))
+
+    document = json.loads(json.dumps(to_document(results, META)))
+    text = to_markdown(results, META)
+
+    assert document["usage"] == [
+        {
+            "model": "scripted/oracle",
+            "calls": 3,
+            "input_tokens": 400,
+            "output_tokens": 50,
+            "cost": "0.0030",
+            "uncounted_cases": 0,
+        }
+    ]
+    assert document["cases"][0]["cost"] == "0.0015"
+    assert "## Model usage" in text
+    assert "| scripted/oracle | 3 | 400 | 50 | 0.0030 |" in text
+
+
+def test_a_model_without_a_price_is_reported_as_unknown_not_free() -> None:
+    results = priced(None)
+
+    document = json.loads(json.dumps(to_document(results, META)))
+    text = to_markdown(results, META)
+
+    assert document["usage"][0]["cost"] is None
+    assert "| scripted/oracle | 3 | 400 | 50 | unknown (no price configured) |" in text
+    assert "hardware and electricity" in text
+
+
+def test_the_report_says_when_failed_cases_are_missing_from_the_usage() -> None:
+    assert "Not counted: 1 case that broke off" in to_markdown(RESULTS, META)

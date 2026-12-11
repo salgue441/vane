@@ -1,4 +1,5 @@
 from collections.abc import Iterator, Sequence
+from decimal import Decimal
 from itertools import count
 
 import pytest
@@ -20,7 +21,7 @@ def answer(*rows: tuple[object, ...], attempts: int = 1, route: Route = Route.AN
         sql="SELECT x",
         result=result,
         attempts=attempts,
-        usage=UsageTotals(attempts, 100, 10, 5.0),
+        usage=UsageTotals(attempts, 100, 10, 5.0, priced_cost=Decimal("0.25")),
     )
 
 
@@ -75,6 +76,7 @@ def test_a_right_answer_passes() -> None:
     assert (result.passed, result.behaviour_ok, result.sql_ok) == (True, True, True)
     assert (result.attempts, result.latency_ms, result.sql) == (2, 1000.0, "SELECT x")
     assert (result.input_tokens, result.output_tokens) == (100, 10)
+    assert (result.model_calls, result.cost) == (2, Decimal("0.25"))
 
 
 def test_the_right_behaviour_with_wrong_rows_does_not_pass() -> None:
@@ -158,3 +160,11 @@ def test_progress_is_reported_per_case() -> None:
     )
 
     assert seen == ["c"]
+
+
+def test_an_unknown_cost_stays_unknown() -> None:
+    unpriced = Answer(Route.ANSWER, "t", usage=UsageTotals(1, 100, 10, 5.0, unpriced_calls=1))
+
+    result, _ = run(case(), unpriced)
+
+    assert result.cost is None

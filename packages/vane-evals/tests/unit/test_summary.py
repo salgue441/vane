@@ -1,8 +1,11 @@
+from dataclasses import replace
+from decimal import Decimal
+
 import pytest
 
 from vane_evals.domain.cases import Behaviour, Split
 from vane_evals.domain.outcomes import CaseResult
-from vane_evals.domain.summary import summarise, summarise_by_split
+from vane_evals.domain.summary import summarise, summarise_by_split, total_usage
 
 
 def result(  # noqa: PLR0913 - one keyword per field a test varies
@@ -96,3 +99,23 @@ def test_groups_by_split_then_tier_with_totals() -> None:
         ("all", 2, 1),
         ("all", None, 3),
     ]
+
+
+def used(calls: int, cost: Decimal | None, error: str | None = None) -> CaseResult:
+    return replace(result("u", attempts=calls), model_calls=calls, cost=cost, error=error)
+
+
+def test_model_usage_totals_calls_tokens_and_cost() -> None:
+    usage = total_usage([used(1, Decimal("0.5")), used(2, Decimal("0.25"))])
+
+    assert (usage.calls, usage.input_tokens, usage.output_tokens) == (3, 300, 30)
+    assert usage.cost == Decimal("0.75")
+    assert usage.uncounted_cases == 0
+
+
+def test_one_unknown_cost_makes_the_total_unknown() -> None:
+    assert total_usage([used(1, Decimal("0.5")), used(1, None)]).cost is None
+
+
+def test_cases_that_broke_off_are_counted_as_missing_from_the_usage() -> None:
+    assert total_usage([used(0, Decimal(0), error="ModelTimeoutError: x")]).uncounted_cases == 1

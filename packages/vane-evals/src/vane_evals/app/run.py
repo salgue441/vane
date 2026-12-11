@@ -95,6 +95,8 @@ def _with_answer(result: CaseResult, answer: Answer) -> CaseResult:
         attempts=answer.attempts,
         input_tokens=answer.usage.input_tokens,
         output_tokens=answer.usage.output_tokens,
+        model_calls=answer.usage.calls,
+        cost=answer.usage.cost,
         route=answer.route.value,
         sql=answer.sql,
     )

@@ -3,6 +3,7 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from vane_evals.domain.cases import Split
 from vane_evals.domain.outcomes import CaseResult
@@ -76,6 +77,39 @@ def summarise(results: Sequence[CaseResult]) -> Summary:
         p95_latency_ms=_percentile(latencies, 0.95),
         mean_input_tokens=_mean([r.input_tokens for r in asked]),
         mean_output_tokens=_mean([r.output_tokens for r in asked]),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ModelUsage:
+    """What a run asked of the language model.
+
+    Attributes:
+        calls: Calls made.
+        input_tokens: Prompt tokens.
+        output_tokens: Reply tokens.
+        cost: Total cost; ``None`` when any of it is unknown.
+        uncounted_cases: Cases that broke off, whose usage was lost.
+
+    """
+
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost: Decimal | None
+    uncounted_cases: int
+
+
+def total_usage(results: Sequence[CaseResult]) -> ModelUsage:
+    """Total up the model usage of ``results``."""
+    costs = [r.cost for r in results]
+    known = [cost for cost in costs if cost is not None]
+    return ModelUsage(
+        calls=sum(r.model_calls for r in results),
+        input_tokens=sum(r.input_tokens for r in results),
+        output_tokens=sum(r.output_tokens for r in results),
+        cost=sum(known, Decimal(0)) if len(known) == len(costs) else None,
+        uncounted_cases=sum(r.error is not None for r in results),
     )
 
 
