@@ -6,7 +6,7 @@ models:
     model: qwen2.5-coder:7b
     timeout_seconds: 180        # the first call also loads the model
     options:
-      num_ctx: 16384           # wide marts make long prompts
+      num_ctx: 8192            # prompts run to about 5000 tokens; fits a 6 GB GPU
   embedder:
     provider: ollama            # ollama | openai_compatible | hashing
     model: nomic-embed-text
