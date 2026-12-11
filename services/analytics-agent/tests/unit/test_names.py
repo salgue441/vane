@@ -6,7 +6,10 @@ def test_ascii_letters_are_lowercased() -> None:
 
 
 def test_other_characters_are_left_alone() -> None:
-    assert fold("K") == "K"
-    assert fold("İ") == "İ"
-    assert fold("Ｄ") == "Ｄ"
-    assert fold("a É") == "a É"
+    for text in (
+        "\N{KELVIN SIGN}",
+        "\N{LATIN CAPITAL LETTER I WITH DOT ABOVE}",
+        "\N{FULLWIDTH LATIN CAPITAL LETTER D}",
+        "a \N{LATIN CAPITAL LETTER E WITH ACUTE}",
+    ):
+        assert fold(text) == text

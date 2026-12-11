@@ -10,6 +10,8 @@ CTE declared inside a sibling or a subquery.
 
 from sqlglot import exp
 
+from vane_agent.domain.names import fold
+
 
 def visible_cte_names(table: exp.Table) -> frozenset[str]:
     """Return the lower-case CTE names an unqualified reference to ``table`` may mean.
@@ -51,4 +53,4 @@ def _earlier_names(cte: exp.Expr, with_clause: exp.With) -> set[str]:
 
 
 def _name(cte: exp.Expr) -> str:
-    return str(cte.alias).lower()
+    return fold(str(cte.alias))

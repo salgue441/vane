@@ -10,6 +10,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from vane_agent.domain.names import fold
+
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _WHITESPACE = re.compile(r"\s+")
 
@@ -87,7 +89,7 @@ class Catalog:
             for node in nodes.values()
             if isinstance(node, Mapping) and _is_published_model(node, gold_schema)
         ]
-        return cls({table.name.lower(): table for table in sorted(tables, key=_by_name)})
+        return cls({fold(table.name): table for table in sorted(tables, key=_by_name)})
 
     def has_table(self, name: str) -> bool:
         """Whether ``name`` is a catalog table, ignoring ASCII case."""
@@ -146,7 +148,7 @@ def _by_name(table: TableInfo) -> str:
 
 
 def _key(name: str) -> str:
-    return name.lower() if name.isascii() else ""
+    return fold(name)
 
 
 def _is_published_model(node: Mapping[str, Any], gold_schema: str) -> bool:
@@ -204,10 +206,10 @@ def _columns(raw: object) -> tuple[ColumnInfo, ...]:
 
 
 def _typed(table: TableInfo, actual: Sequence[tuple[str, str]]) -> TableInfo:
-    documented = {column.name.lower(): column for column in table.columns}
+    documented = {fold(column.name): column for column in table.columns}
     columns = tuple(
-        ColumnInfo(name, sql_type, documented[name.lower()].description)
-        if name.lower() in documented
+        ColumnInfo(name, sql_type, documented[fold(name)].description)
+        if fold(name) in documented
         else ColumnInfo(name, sql_type, "")
         for name, sql_type in actual
     )

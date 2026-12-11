@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
-from vane_agent.adapters.snapshot_catalog import load_catalog
 
+from vane_agent.adapters.snapshot_catalog import load_catalog
 from vane_agent.domain.catalog import ColumnInfo
 from vane_agent.testing import GOLD_TABLES, build_gold_snapshot
 
