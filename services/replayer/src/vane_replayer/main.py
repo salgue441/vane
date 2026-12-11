@@ -4,6 +4,7 @@ This is the only module that builds concrete adapters.
 """
 
 import argparse
+import logging
 import os
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -28,6 +29,7 @@ from vane_replayer.adapters.system_time import SystemClock, SystemSleeper
 from vane_replayer.app.backfill import Backfill
 from vane_replayer.app.fetch import ChecksumMismatchError, fetch_dump, latest_dump_dir
 from vane_replayer.app.live import LiveReplay
+from vane_replayer.domain.chaos import Fault
 from vane_replayer.domain.settings import ReplayerSettings
 from vane_replayer.ports.http import HttpClient
 
@@ -158,6 +160,16 @@ def _live(runtime: Runtime) -> None:
     print(
         f"live: {report.sessions} sessions, {report.events} events in {report.elapsed_seconds:.1f}s"
     )
+    if summary := fault_summary(report.faults):
+        print(summary)
+
+
+def fault_summary(faults: Mapping[Fault, int]) -> str | None:
+    """Return one line counting the injected faults, or ``None`` without any."""
+    if not faults:
+        return None
+    counts = " ".join(f"{fault.value}={count}" for fault, count in sorted(faults.items()))
+    return f"chaos: {counts}"
 
 
 def _fetch(environment: Environment, http_factory: HttpFactory) -> None:
@@ -182,6 +194,7 @@ def main(
 
     """
     args = build_parser().parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     environment = environment_from(os.environ if env is None else env)
     try:
         if args.command == "fetch":

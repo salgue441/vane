@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from vane_replayer import main as cli
+from vane_replayer.domain.chaos import Fault
 
 
 def test_environment_defaults() -> None:
@@ -156,3 +157,13 @@ def test_the_option_beats_the_variable_and_the_fetched_dump_is_the_fallback(
     option = cli.build_parser().parse_args(["run", "--dump-dir", "/opt"])
     assert cli.dump_dir_for(option, with_var) == Path("/opt")
     assert cli.dump_dir_for(cli.build_parser().parse_args(["run"]), plain) == fetched
+
+
+def test_injected_faults_are_summarised_by_name() -> None:
+    faults = {Fault.NULL_REFERENCE: 3, Fault.LAP_NUMBER: 12}
+
+    assert cli.fault_summary(faults) == "chaos: lap_number=12 null_reference=3"
+
+
+def test_a_clean_replay_has_no_fault_summary() -> None:
+    assert cli.fault_summary({}) is None

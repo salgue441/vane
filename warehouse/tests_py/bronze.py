@@ -72,6 +72,10 @@ class CollectingStore:
         """Refuse updates; a backfill never issues them."""
         raise NotImplementedError
 
+    def set_drift(self, target: Table | None) -> None:
+        """Refuse schema changes; a backfill never issues them."""
+        raise NotImplementedError
+
     def transaction(self) -> AbstractContextManager[object]:
         """Return a context manager that does nothing."""
         return nullcontext()

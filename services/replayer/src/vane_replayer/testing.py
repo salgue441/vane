@@ -99,6 +99,7 @@ class FakeStore:
         self.log: list[tuple[str, Table, UUID]] = []
         self.batch_sizes: list[int] = []
         self.session_statuses: dict[UUID, list[str]] = {}
+        self.drift_history: list[Table | None] = []
 
     def upsert(self, table: Table, rows: Sequence[Row]) -> None:
         """Insert or overwrite rows by id."""
@@ -115,6 +116,10 @@ class FakeStore:
         if "status" in changes and table is Table.SESSIONS:
             self.session_statuses.setdefault(row_id, []).append(str(changes["status"]))
         self.log.append(("update", table, row_id))
+
+    def set_drift(self, target: Table | None) -> None:
+        """Record which table should have the drift column."""
+        self.drift_history.append(target)
 
     def transaction(self) -> AbstractContextManager[object]:
         """Do nothing: every write is immediately visible."""

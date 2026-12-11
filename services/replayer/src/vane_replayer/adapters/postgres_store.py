@@ -12,11 +12,13 @@ alone, so replaying produces no spurious change events.
 
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
+from typing import Literal
 from uuid import UUID
 
 import psycopg
 from psycopg import sql
 
+from vane_replayer.domain.chaos import DRIFT_COLUMN
 from vane_replayer.domain.events import Scalar
 from vane_replayer.domain.rows import Row
 from vane_replayer.domain.tables import TABLE_COLUMNS, Table, updatable_columns
@@ -123,6 +125,40 @@ class PostgresStore:
                     writer.write_row(_values(table, row))
             source = sql.SQL("select {} from {}").format(columns, stage)
             cursor.execute(_upsert_statement(table, source))
+
+    def set_drift(self, target: Table | None) -> None:
+        """Give ``target`` the schema-drift column and take it from every other table."""
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            drifted = self._drifted_tables(cursor)
+            for table in drifted:
+                if table is not target:
+                    self._alter(cursor, table, "drop column")
+            if target is not None and target not in drifted:
+                self._alter(cursor, target, "add column")
+
+    @staticmethod
+    def _drifted_tables(cursor: psycopg.Cursor) -> set[Table]:
+        cursor.execute(
+            "select table_name from information_schema.columns "
+            "where table_schema = %s and column_name = %s",
+            (SCHEMA, DRIFT_COLUMN),
+        )
+        return {Table(row[0]) for row in cursor.fetchall()}
+
+    @staticmethod
+    def _alter(
+        cursor: psycopg.Cursor, table: Table, action: Literal["add column", "drop column"]
+    ) -> None:
+        column = sql.Identifier(DRIFT_COLUMN)
+        clause = (
+            sql.SQL("add column {} text").format(column)
+            if action == "add column"
+            else sql.SQL("drop column {}").format(column)
+        )
+        statement = sql.SQL("alter table {}.{} {}").format(
+            sql.Identifier(SCHEMA), sql.Identifier(table.value), clause
+        )
+        cursor.execute(statement)
 
     def update(self, table: Table, row_id: UUID, changes: Mapping[str, Scalar]) -> None:
         """Change columns of an existing row.

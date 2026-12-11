@@ -48,6 +48,9 @@ class SpyStore:
     def transaction(self) -> AbstractContextManager[object]:
         return self._inner.transaction()
 
+    def set_drift(self, target: Table | None) -> None:
+        self._inner.set_drift(target)
+
     def upsert(self, table: Table, rows: Sequence[Row]) -> None:
         for row in rows:
             if isinstance(row, SessionRow):

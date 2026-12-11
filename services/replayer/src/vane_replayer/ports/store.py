@@ -24,6 +24,13 @@ class OperationalStore(Protocol):
         """Change columns of an existing row."""
         ...
 
+    def set_drift(self, target: Table | None) -> None:
+        """Give ``target`` the schema-drift column and take it from every other table.
+
+        Calling it again with the same target changes nothing.
+        """
+        ...
+
     def transaction(self) -> AbstractContextManager[object]:
         """Group the writes made inside the block, and any progress saved with them.
 

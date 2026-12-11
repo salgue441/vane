@@ -29,6 +29,8 @@ DRIFT_COLUMN = "chaos_drift"
 UNKNOWN_STATUS = "chaos_unknown"
 """Result status that is in no vocabulary."""
 
+_EVEN_ODDS = 0.5
+
 type Rate = Annotated[float, Field(ge=0, le=1)]
 
 
@@ -89,6 +91,10 @@ def _draw(seed: int, *key: object) -> float:
     return int.from_bytes(digest) / 2**64
 
 
+def _coin(seed: int, *key: object) -> bool:
+    return _draw(seed, *key) < _EVEN_ODDS
+
+
 def _ghost(row: Row, fault: Fault, **changes: object) -> Row:
     ref = f"chaos:{fault.value}:{row.source_ref}"
     return cast("Row", replace(cast("Any", row), id=derive_id(ref), source_ref=ref, **changes))
@@ -96,19 +102,19 @@ def _ghost(row: Row, fault: Fault, **changes: object) -> Row:
 
 def _non_positive_lap_time(row: LapRow, seed: int) -> Row:
     negative = -(row.lap_time_ms or 1)
-    value = 0 if _draw(seed, "sign", row.source_ref) < 0.5 else negative
+    value = 0 if _coin(seed, "sign", row.source_ref) else negative
     return _ghost(row, Fault.NON_POSITIVE_LAP_TIME, lap_time_ms=value)
 
 
 def _lap_number(row: LapRow, seed: int) -> Row:
     number = row.lap_number
-    if number > 1 and _draw(seed, "late", row.source_ref) < 0.5:
+    if number > 1 and _coin(seed, "late", row.source_ref):
         number = 1 + int(_draw(seed, "which", row.source_ref) * (number - 1))
     return _ghost(row, Fault.LAP_NUMBER, lap_number=number)
 
 
 def _null_reference(row: SessionEntryRow, seed: int) -> Row:
-    field = "driver_id" if _draw(seed, "reference", row.source_ref) < 0.5 else "session_id"
+    field = "driver_id" if _coin(seed, "reference", row.source_ref) else "session_id"
     return _ghost(row, Fault.NULL_REFERENCE, **{field: None})
 
 
