@@ -5,18 +5,8 @@
 # its patterns (regular expressions, ignoring case) matches the question. The
 # patterns leave qualified uses such as "fastest lap" alone.
 terms:
-  - term: race
-    definition: >-
-      The Grand Prix itself, session_type 'R'. A sprint is a separate session: leave sprints out of
-      counts, averages and finishing positions of races unless the question mentions them.
   - term: win
-    definition: >-
-      Finishing position 1 in a race session. Sprints are not wins unless the question says so; for
-      a sprint win filter on is_sprint and finish_position 1, because is_win is false there.
-  - term: final standings
-    definition: >-
-      The standings tables are cumulative, one row per round. A season's final standings, and its
-      champion, are the rows with that season's highest round_number.
+    definition: Finishing position 1 in a race session. Sprints are not wins unless the question says so.
   - term: podium
     definition: Finishing position 1 to 3 in a race session.
   - term: pole

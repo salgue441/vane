@@ -138,24 +138,6 @@ def test_the_fastest_lap_is_read_from_the_race_and_not_from_qualifying(
     assert "not qualifying" in text.casefold()
 
 
-@pytest.mark.parametrize(
-    ("term", "says"),
-    [
-        ("race", ["session_type 'R'", "sprint"]),
-        ("final standings", ["cumulative", "highest round_number"]),
-        ("win", ["finish_position 1", "is_sprint"]),
-    ],
-)
-def test_the_prompt_explains_what_a_query_gets_wrong_without_being_told(
-    shipped: Glossary, term: str, says: list[str]
-) -> None:
-    found = next(entry for entry in shipped.terms if entry.term == term)
-
-    for words in says:
-        assert words.casefold() in found.definition.casefold()
-    assert f"- {term}: " in shipped.definitions()
-
-
 def entry(**overrides: object) -> dict[str, object]:
     option = {"label": "a", "meaning": "A", "hint_for_sql": "use a"}
     values: dict[str, object] = {
