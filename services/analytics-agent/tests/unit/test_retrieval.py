@@ -2,9 +2,9 @@ import math
 from collections.abc import Sequence
 
 import pytest
-from vane_agent.domain.retrieval import RRF_K, RetrievalHit, SchemaIndex, SchemaIndexCache
 
 from vane_agent.domain.catalog import Catalog, ColumnInfo, TableInfo
+from vane_agent.domain.retrieval import RRF_K, RetrievalHit, SchemaIndex, SchemaIndexCache
 from vane_models.adapters.hashing_embedder import HashingEmbedder
 from vane_models.domain.embedding import Embedding
 
