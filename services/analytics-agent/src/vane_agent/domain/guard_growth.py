@@ -21,12 +21,20 @@ variables), in any scope: a name defined twice is as wide as its widest
 definition. A name the statement does not define and the catalog does not
 know (an engine-made column name such as ``col0``, a struct field, ``*``) is
 unbounded, so it may not be fed to a value-building call. Recursion that keeps
-widening a name makes it unbounded. Calls inside a lambda or a comprehension
-run once per list element, which no width bounds, so they may not build values.
+widening a name makes it unbounded, and so is the result of an aggregate that
+collects rows (``string_agg``, ``list``): the memory limit sees it being built,
+but not the copies a per-row function makes of it once a window or a scalar
+subquery has handed it to every row. So no call may work on an unbounded value.
+
+A lambda or comprehension body runs once per list element, so it may not build
+values, nor be wider than :data:`SCALAR_WIDTH` apart from its own parameters.
+An element of a list or struct literal counts as at least
+:data:`ENTRY_WIDTH`, which bounds the element count of a list by its width.
 """
 
 import math
 import re
+from collections import ChainMap
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 
@@ -46,6 +54,9 @@ COLUMN_WIDTH = 100
 SCALAR_WIDTH = 40
 """Width of a number, date, boolean or ``NULL`` written out."""
 
+ENTRY_WIDTH = 16
+"""Bytes DuckDB spends on one list or struct entry, however small its value."""
+
 UNBOUNDED = math.inf
 
 _STRFTIME_GROWTH = 16
@@ -60,23 +71,25 @@ _NESTED_FIELD = re.compile(r"\{[^}]*\{")
 _DIGITS = re.compile(r"\d+")
 
 _CHAINS: tuple[type[exp.Expr], ...] = (exp.DPipe, exp.Concat)
-_SUMS: tuple[type[exp.Expr], ...] = (exp.DPipe, exp.Concat, exp.Array, exp.Struct)
+_ENTRIES: tuple[type[exp.Expr], ...] = (exp.Array, exp.Struct)
 _GROWTH: tuple[type[exp.Expr], ...] = (
-    *_SUMS,
+    *_CHAINS,
+    *_ENTRIES,
     exp.ConcatWs,
     exp.Format,
     exp.Pad,
+    exp.RegexpExtract,
     exp.RegexpReplace,
     exp.Repeat,
     exp.Replace,
     exp.Split,
     exp.TimeToStr,
 )
+_COLLECTING: tuple[type[exp.Expr], ...] = (exp.ArrayAgg, exp.GroupConcat)
 _COLLECTING_NAMES = frozenset({"histogram"})
 _UNKNOWN: tuple[type[exp.Expr], ...] = (
-    exp.ArrayAgg,
+    *_COLLECTING,
     exp.Columns,
-    exp.GroupConcat,
     exp.PositionalColumn,
     exp.Star,
 )
@@ -89,15 +102,21 @@ _SCALARS: tuple[type[exp.Expr], ...] = (
     exp.Boolean,
     exp.Interval,
     exp.Count,
+    exp.Exists,
 )
 _PASS_THROUGH: tuple[type[exp.Expr], ...] = (exp.Paren, exp.Dot, exp.Alias, exp.Subquery)
 
 
 def bounds_value_growth(tree: exp.Expr, context: RuleContext) -> tuple[GuardViolation, ...]:
-    """Reject a statement whose value-building expressions may exceed :data:`MAX_ROW_WIDTH`."""
-    if _grows_per_element(tree):
+    """Reject a statement whose value-building expressions may exceed :data:`MAX_ROW_WIDTH`.
+
+    Also reject a call on a value of unbounded width, and a lambda or
+    comprehension body that builds values or is wider than a scalar.
+    """
+    names = name_widths(tree, context.catalog)
+    estimate = _Estimate(names)
+    if _grows_per_element(tree, names) or _works_on_unbounded(tree, estimate):
         return (GuardViolation.FORBIDDEN_FUNCTION,)
-    estimate = _Estimate(name_widths(tree, context.catalog))
     total = estimate.total(_budgeted(tree))
     return () if total <= MAX_ROW_WIDTH else (GuardViolation.FORBIDDEN_FUNCTION,)
 
@@ -181,11 +200,28 @@ def _first_argument(call: exp.Expr | None) -> exp.Expr | None:
     return call.expressions[0] if call.expressions else None
 
 
-def _grows_per_element(tree: exp.Expr) -> bool:
+def _grows_per_element(tree: exp.Expr, names: Mapping[str, float]) -> bool:
     for scope in tree.find_all(exp.Lambda, exp.Comprehension):
         if any(_builds_values(node) for node in scope.this.walk()):
             return True
+        own = dict.fromkeys(_parameters(scope), 0.0)
+        if _Estimate(ChainMap(own, dict(names))).width(scope.this) > SCALAR_WIDTH:
+            return True
     return False
+
+
+def _parameters(scope: exp.Expr) -> Iterator[str]:
+    variables = scope.expressions if isinstance(scope, exp.Lambda) else [scope.expression]
+    return (fold(variable.name) for variable in variables if isinstance(variable, exp.Expr))
+
+
+def _works_on_unbounded(tree: exp.Expr, estimate: "_Estimate") -> bool:
+    """Whether a call other than a collecting aggregate may be handed an unbounded value."""
+    return any(
+        estimate.width(call) == UNBOUNDED
+        for call in tree.find_all(exp.Func)
+        if not (isinstance(call, _COLLECTING) or _is_collecting(call))
+    )
 
 
 def _budgeted(tree: exp.Expr) -> Iterator[exp.Expr]:
@@ -285,6 +321,12 @@ class _Estimate:
     def select(self, node: exp.Expr) -> float:
         return self.total(node.expressions)
 
+    def branches(self, node: exp.Expr) -> float:
+        """Return the width of the widest branch of a ``CASE`` or ``IF``, not its conditions."""
+        if isinstance(node, exp.If):
+            return max(self.width(node.args.get("true")), self.width(node.args.get("false")))
+        return max([self.width(node.args.get("default")), *map(self.width, node.args["ifs"])])
+
     def table(self, table: exp.Expr) -> float:
         """Return the width of a call in ``FROM``, or of a whole row of a named table."""
         if isinstance(table.this, exp.Func):
@@ -292,8 +334,10 @@ class _Estimate:
         return self.names.get(fold(table.name), UNBOUNDED)
 
     def _growth(self, node: exp.Expr) -> float:
-        if isinstance(node, _SUMS):
+        if isinstance(node, _CHAINS):
             return self.total(node.iter_expressions())
+        if isinstance(node, _ENTRIES):
+            return sum((max(ENTRY_WIDTH, self.width(item)) for item in node.expressions), 0.0)
         measure = _GROWTH_MEASURES.get(type(node))
         return UNBOUNDED if measure is None else measure(self, node)
 
@@ -311,6 +355,12 @@ class _Estimate:
 
     def replace(self, node: exp.Expr) -> float:
         return _product(self.width(node.this), max(1, self.width(node.args.get("replacement"))))
+
+    def extract(self, node: exp.Expr) -> float:
+        """Return the width of a match, once per group name when groups are named."""
+        names = node.args.get("group")
+        copies = len(names.expressions) if isinstance(names, exp.Array) else 1
+        return _product(self.width(node.this), copies)
 
     def split(self, node: exp.Expr) -> float:
         return _product(_SPLIT_GROWTH, self.width(node.this))
@@ -342,6 +392,7 @@ _OTHER_MEASURES: tuple[tuple[tuple[type[exp.Expr], ...], _Measure], ...] = (
     (_SCALARS, _Estimate.scalar),
     ((exp.Cast,), _Estimate.cast),
     ((exp.Select,), _Estimate.select),
+    ((exp.Case, exp.If), _Estimate.branches),
 )
 """How to measure what builds no values; the first match wins (``Dot`` is also a ``Binary``)."""
 
@@ -349,6 +400,7 @@ _GROWTH_MEASURES: dict[type[exp.Expr], _Measure] = {
     exp.ConcatWs: _Estimate.concat_ws,
     exp.Format: _Estimate.format,
     exp.Pad: _Estimate.pad,
+    exp.RegexpExtract: _Estimate.extract,
     exp.RegexpReplace: _Estimate.replace,
     exp.Repeat: _Estimate.repeat,
     exp.Replace: _Estimate.replace,
