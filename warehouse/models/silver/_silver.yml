@@ -162,7 +162,7 @@ models:
                 values: [finished, lapped, accident, retired, disqualified, did_not_start, did_not_qualify, did_not_prequalify]
   - name: stg_laps
     description: >
-      Laps, one row per entry and lap number. The lap-level flag set by the stewards is is_lap_deleted; is_deleted is the change-data-capture delete flag. Latest row per id by _lsn then _ingested_at.
+      Laps, one row per entry and lap number: when two rows claim the same number, the one that appeared first is kept. The lap-level flag set by the stewards is is_lap_deleted; is_deleted is the change-data-capture delete flag. Latest row per id by _lsn then _ingested_at.
       is_deleted is true when the latest event was a delete; the row keeps its before-image.
     columns:
       - name: id
