@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+
 from vane_config.adapters.yaml_file import YamlFileSource
 from vane_config.domain.store import SettingsStore
-
 from vane_consumer.domain.settings import ConsumerSettings
 
 CONFIG = Path(__file__).resolve().parents[4] / "config" / "contract-consumer.yaml"
