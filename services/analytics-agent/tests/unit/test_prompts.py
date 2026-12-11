@@ -102,3 +102,12 @@ def test_the_model_is_told_how_duckdb_groups_and_how_to_find_an_extreme() -> Non
 
     assert "every selected column that is not aggregated" in system
     assert "ORDER BY that column and LIMIT" in system
+
+
+def test_the_model_is_told_not_to_invent_filters_or_guess_names() -> None:
+    system = " ".join(
+        generation_messages(PromptContext("q", "s", "d", None, 10))[0].content.split()
+    )
+
+    assert "Add only the filters the question asks for" in system
+    assert "ILIKE" in system
