@@ -9,6 +9,7 @@ from vane_agent.domain.catalog import Catalog
 from vane_agent.domain.checks import health_caveats
 from vane_agent.domain.errors import ExecutionError
 from vane_agent.domain.guard import guard
+from vane_agent.domain.hints import column_hint
 from vane_agent.domain.prompts import (
     REPLY_SCHEMA,
     BadReplyError,
@@ -103,16 +104,19 @@ def execute(state: AgentState, deps: AgentDeps) -> AgentState:
     sql = state["executable"]
     assert sql is not None  # noqa: S101 - the graph only comes here with one
     limits = deps.settings.query
+    snapshot = deps.snapshots.open(state["run_id"])
     try:
         result = deps.engine.run(
             sql,
-            deps.snapshots.open(state["run_id"]),
+            snapshot,
             timeout_seconds=limits.timeout_seconds,
             max_rows=limits.max_limit,
         )
     except ExecutionError as error:
         logger.info("a query failed: %s", error.kind)
-        return {"result": None, "problem": f"The query failed ({error.kind}): {error.message}"}
+        problem = f"The query failed ({error.kind}): {error.message}"
+        hint = column_hint(error.message, deps.snapshots.catalog(snapshot))
+        return {"result": None, "problem": " ".join(filter(None, (problem, hint)))}
     return {"result": result, "problem": None}
 
 
