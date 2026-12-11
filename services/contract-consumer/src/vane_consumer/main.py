@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,6 +28,7 @@ from vane_consumer.adapters.dlq import (
 )
 from vane_consumer.adapters.kafka_source import KafkaEventSource, consumer_config, topic_regex
 from vane_consumer.adapters.parquet import ParquetEncoder
+from vane_consumer.adapters.prometheus import PrometheusMetrics
 from vane_consumer.adapters.s3_replay import (
     Boto3Bucket,
     S3DlqArchive,
@@ -41,6 +43,7 @@ from vane_consumer.app.runner import run
 from vane_consumer.domain.normaliser import Normaliser
 from vane_consumer.domain.replay import DroppedColumns, Revalidator
 from vane_consumer.domain.settings import ConsumerSettings
+from vane_consumer.ports.metrics import ConsumerMetrics, NullMetrics
 from vane_contracts.catalog import default_registry
 
 if TYPE_CHECKING:
@@ -122,7 +125,11 @@ def replay_dead_letters(env: ServiceEnvironment, drop: Sequence[str]) -> ReplayR
     ).run()
 
 
-def build_service(env: ServiceEnvironment, store: SettingsStore[ConsumerSettings]) -> IngestService:
+def build_service(
+    env: ServiceEnvironment,
+    store: SettingsStore[ConsumerSettings],
+    metrics: ConsumerMetrics | None = None,
+) -> IngestService:
     """Build the ingest service with Kafka, S3 and system clock adapters.
 
     Nothing connects until the first poll, so building is cheap and safe.
@@ -144,6 +151,7 @@ def build_service(env: ServiceEnvironment, store: SettingsStore[ConsumerSettings
         clock=SystemClock(),
         registry=registry,
         normaliser=Normaliser.from_registry(registry),
+        metrics=metrics or NullMetrics(),
     )
     return IngestService(deps, store)
 
@@ -156,14 +164,19 @@ def serve(
 ) -> int:
     """Run the consumer until ``stop`` is set; return the process exit code.
 
-    ``process_env`` supplies ``VANE_CONFIG_POLL`` and ``VANE_HEARTBEAT_FILE``.
+    ``process_env`` supplies ``VANE_CONFIG_POLL``, ``VANE_HEARTBEAT_FILE`` and
+    ``VANE_METRICS_PORT`` (serve Prometheus metrics there; unset: do not).
     """
     path = config_dir / SETTINGS_FILE
     store = SettingsStore(ConsumerSettings, YamlFileSource(path))
     watcher = start_watching(store, path, poll=polling_from(process_env))
     restore_sighup = install_sighup(store)
+    metrics = PrometheusMetrics()
+    port = process_env.get("VANE_METRICS_PORT")
     try:
-        return run(build_service(env, store), stop.is_set, heartbeat_from(process_env))
+        with metrics.serving(int(port)) if port else nullcontext():
+            service = build_service(env, store, metrics)
+            return run(service, stop.is_set, heartbeat_from(process_env))
     finally:
         restore_sighup()
         watcher.stop()

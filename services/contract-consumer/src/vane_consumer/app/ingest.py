@@ -14,8 +14,9 @@ let the broker redeliver from the last commit.
 """
 
 import logging
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -31,6 +32,7 @@ from vane_consumer.domain.offsets import OffsetTracker
 from vane_consumer.domain.rules import LapNumberRule
 from vane_consumer.domain.settings import ConsumerSettings
 from vane_consumer.ports.clock import Clock
+from vane_consumer.ports.metrics import ConsumerMetrics, NullMetrics
 from vane_consumer.ports.sinks import BronzeSink, DeadLetterSink
 from vane_consumer.ports.source import EventSource
 from vane_contracts.domain.registry import ContractRegistry
@@ -49,6 +51,7 @@ class IngestDeps:
     clock: Clock
     registry: ContractRegistry
     normaliser: Normaliser
+    metrics: ConsumerMetrics = field(default_factory=NullMetrics)
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +176,9 @@ class IngestService:
 
     def _try_flush(self) -> Exception | None:
         """Deliver and commit; commit whatever is durable even if delivery failed."""
+        if self._batcher.is_empty and not self._tracker.ready():
+            return None
+        started = self._deps.clock.now()
         failure: Exception | None = None
         try:
             self._deliver()
@@ -182,6 +188,9 @@ class IngestService:
             self._commit()
         except Exception as error:
             failure = failure or error
+        self._deps.metrics.flushed((self._deps.clock.now() - started).total_seconds())
+        if failure is not None:
+            self._deps.metrics.flush_failed()
         return failure
 
     def _deliver(self) -> None:
@@ -204,12 +213,16 @@ class IngestService:
     def _deliver_dead(self, dead: DeadLetterBatch) -> None:
         self._deps.dead_letters.send(dead)
         self._batcher.discard_dead(dead)
+        reasons = Counter((record.stream, record.reason) for record in dead.records)
+        for (stream, reason), count in reasons.items():
+            self._deps.metrics.quarantined(stream, reason, count)
         for record in dead.records:
             self._tracker.resolve(dead.position, record.offset)
 
     def _deliver_batch(self, batch: BronzeBatch) -> None:
         self._deps.bronze.write(batch)
         self._batcher.discard_batch(batch)
+        self._deps.metrics.validated(batch.stream, len(batch.rows))
         for row in batch.rows:
             self._tracker.resolve(batch.position, row.offset)
 

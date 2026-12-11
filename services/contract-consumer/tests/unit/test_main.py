@@ -1,4 +1,6 @@
+import socket
 import threading
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
@@ -115,3 +117,26 @@ def test_dlq_replay_refuses_a_bad_column(
 
     assert main(["dlq-replay", "--drop-column", "laps.lap_number"]) == 2
     assert "part of the contract" in capsys.readouterr().err
+
+
+def test_serve_exposes_metrics_on_the_configured_port(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "contract-consumer.yaml").write_text("max_rows: 10\n")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    scraped: list[str] = []
+
+    def running(_service: object, _stop: object, _beat: Callable[[], None]) -> int:
+        url = f"http://127.0.0.1:{port}/metrics"
+        with urllib.request.urlopen(url, timeout=5) as response:
+            scraped.append(response.read().decode())
+        return 0
+
+    monkeypatch.setattr(entry, "build_service", lambda *_: object())
+    monkeypatch.setattr(entry, "run", running)
+    env = {**ENV, "VANE_METRICS_PORT": str(port)}
+
+    assert entry.serve(read_environment(env), tmp_path, threading.Event(), env) == 0
+    assert "vane_consumer_flush_seconds" in scraped[0]
