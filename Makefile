@@ -1,5 +1,6 @@
 .DEFAULT_GOAL := help
 .PHONY: help install format lint typecheck arch test test-unit test-ollama check clean up down logs ps nuke data
+.PHONY: help install format lint lint-sql typecheck arch test test-unit check clean up down logs ps nuke data dbt-build dbt-test dbt-docs
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 
@@ -13,13 +14,17 @@ format: ## Format and auto-fix
 	uv run ruff format .
 	uv run ruff check --fix .
 
-lint: ## Lint and check formatting
+lint: lint-sql ## Lint and check formatting
 	uv run ruff format --check .
 	uv run ruff check .
 
+lint-sql: ## Lint the dbt models and tests with sqlfluff (dbt templater)
+	@mkdir -p var/lint
+	cd warehouse && VANE_BRONZE_ROOT=$(CURDIR)/var/lint/bronze VANE_WORK_DB=$(CURDIR)/var/lint/lint.duckdb uv run sqlfluff lint models tests
+
 typecheck: ## Static type check (strict)
 	uv run mypy packages/*/src services/*/src
-	@for tests in packages/*/tests services/*/tests tests; do \
+	@for tests in packages/*/tests services/*/tests tests warehouse/tests_py; do \
 		echo "mypy $$tests"; uv run mypy $$tests || exit 1; \
 	done
 
@@ -54,6 +59,18 @@ nuke: .env ## Stop the core stack and delete its volumes
 
 .env:
 	cp .env.example .env
+
+DBT = set -a; [ -f .env ] && . ./.env; set +a; mkdir -p var/work var/dbt; uv run dbt
+DBT_ARGS = --project-dir warehouse --profiles-dir warehouse --target-path $(CURDIR)/var/dbt/target --log-path $(CURDIR)/var/dbt/logs
+
+dbt-build: ## Build Silver and Gold and run every dbt test (Bronze from VANE_BRONZE_ROOT or s3://VANE_S3_BUCKET)
+	$(DBT) build $(DBT_ARGS)
+
+dbt-test: ## Run the dbt tests on the models built by dbt-build
+	$(DBT) test $(DBT_ARGS)
+
+dbt-docs: ## Generate the dbt documentation and manifest
+	$(DBT) docs generate $(DBT_ARGS)
 
 data: ## Download the Jolpica CSV dump into VANE_DATA_DIR (default data/)
 	uv run vane-replayer fetch
