@@ -64,7 +64,9 @@ def disguise(sql: str, choices: list[int]) -> str:
     out: list[str] = []
     for index, part in enumerate(re.split(r"(\s+)", sql)):
         pick = choices[index % len(choices)]
-        if part.isspace():
+        if part.isspace() and out and out[-1].lstrip().startswith("--"):
+            out.append(part)  # the newline ends a line comment; replacing it would swallow the rest
+        elif part.isspace():
             out.append((" ", "\n", "\t", " /* x */ ", "  ")[pick % 5])
         elif "'" in part:
             out.append(part)
