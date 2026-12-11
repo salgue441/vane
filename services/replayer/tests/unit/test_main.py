@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from vane_replayer import main as cli
+from vane_replayer.adapters.csv_dump import CsvDumpReader
+from vane_replayer.adapters.openf1_cache import FileRecordingCache
+from vane_replayer.app.catalog import Catalog
+from vane_replayer.app.fetch_telemetry import fetch_telemetry
 from vane_replayer.domain.chaos import Fault
+from vane_replayer.domain.settings import ReplayerSettings, TelemetrySettings
 from vane_replayer.ports.openf1 import OpenF1Error
 from vane_replayer.testing import WEEKEND_FIXTURE, SyntheticOpenF1
 
@@ -215,3 +220,56 @@ def test_a_refused_download_is_reported(tmp_path: Path, capsys: pytest.CaptureFi
 
     assert status == 1
     assert "refused" in capsys.readouterr().err
+
+
+def test_environment_reads_the_broker() -> None:
+    assert cli.environment_from({}).kafka_bootstrap is None
+    environment = cli.environment_from({"VANE_KAFKA_BOOTSTRAP": "redpanda:9092"})
+    assert environment.kafka_bootstrap == "redpanda:9092"
+
+
+def _downloaded(data_dir: Path) -> None:
+    catalog = Catalog(CsvDumpReader(WEEKEND_FIXTURE))
+    cache = FileRecordingCache(data_dir / "openf1")
+    fetch_telemetry(SyntheticOpenF1(), cache, catalog, season=2024, rounds=(5,))
+
+
+def test_downloaded_recordings_are_replayed_to_the_broker(tmp_path: Path) -> None:
+    _downloaded(tmp_path)
+    environment = cli.environment_from(
+        {"VANE_DATA_DIR": str(tmp_path), "VANE_KAFKA_BOOTSTRAP": "127.0.0.1:1"}
+    )
+
+    recordings, publisher = cli.telemetry_for(environment, ReplayerSettings())
+
+    assert list(recordings) == ["session_MyYzQgij"]
+    assert publisher is not None
+
+
+@pytest.mark.parametrize(
+    ("settings", "downloaded"),
+    [
+        (ReplayerSettings(telemetry=TelemetrySettings(enabled=False)), True),
+        (ReplayerSettings(), False),
+    ],
+)
+def test_without_recordings_nothing_connects_to_the_broker(
+    tmp_path: Path, settings: ReplayerSettings, *, downloaded: bool
+) -> None:
+    if downloaded:
+        _downloaded(tmp_path)
+    environment = cli.environment_from(
+        {"VANE_DATA_DIR": str(tmp_path), "VANE_KAFKA_BOOTSTRAP": "127.0.0.1:1"}
+    )
+
+    assert cli.telemetry_for(environment, settings) == ({}, None)
+
+
+def test_without_a_broker_there_is_no_publisher(tmp_path: Path) -> None:
+    _downloaded(tmp_path)
+    environment = cli.environment_from({"VANE_DATA_DIR": str(tmp_path)})
+
+    recordings, publisher = cli.telemetry_for(environment, ReplayerSettings())
+
+    assert recordings
+    assert publisher is None

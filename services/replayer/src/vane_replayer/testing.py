@@ -24,6 +24,7 @@ from vane_replayer.domain.rows import (
     SessionType,
 )
 from vane_replayer.domain.tables import Table
+from vane_replayer.domain.telemetry import Sample
 
 _FIXTURES = Path(__file__).parents[2] / "tests" / "fixtures"
 WEEKEND_FIXTURE = _FIXTURES / "weekend"
@@ -224,3 +225,21 @@ class SyntheticOpenF1:
             return list(records)
         since, until = window
         return [r for r in records if since <= datetime.fromisoformat(str(r["date"])) < until]
+
+
+class FakePublisher:
+    """Keeps published samples and knows which are not flushed yet."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.sent: list[Sample] = []
+        self.unflushed = 0
+
+    def publish(self, sample: Sample) -> None:
+        """Keep a sample."""
+        self.sent.append(sample)
+        self.unflushed += 1
+
+    def flush(self) -> None:
+        """Mark everything delivered."""
+        self.unflushed = 0

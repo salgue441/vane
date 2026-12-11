@@ -205,6 +205,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
     # After the replay completes the container stays up and healthy (it marks
     # /run/vane/done), so `up --wait` and the restart policy do not replay again.
     command:
@@ -217,6 +219,8 @@ services:
     environment:
       VANE_PG_DSN: postgresql://${VANE_PG_USER:?set in .env}:${VANE_PG_PASSWORD:?set in .env}@postgres:5432/${VANE_PG_DB:?set in .env}
       VANE_DATA_DIR: /data
+      # Telemetry of a downloaded race goes straight to the broker.
+      VANE_KAFKA_BOOTSTRAP: redpanda:9092
       # Empty: replay the downloaded dump. /fixture: replay the committed
       # fixture weekend (`make up FIXTURE=1`).
       VANE_DUMP_DIR: ${VANE_REPLAYER_DUMP_DIR:-}

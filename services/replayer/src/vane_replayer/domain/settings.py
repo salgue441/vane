@@ -15,8 +15,8 @@ class TelemetrySettings(Settings):
         enabled: Whether cached recordings are replayed at all.
         season: Season whose races ``fetch-telemetry`` downloads; the live
             season when unset.
-        rounds: Round numbers it downloads. Each race is about 50 MB on disk
-            and a million telemetry messages.
+        rounds: Round numbers it downloads. Each race is about 10 MB on disk
+            and 850 000 telemetry messages.
 
     """
 

@@ -3433,6 +3433,7 @@ name = "vane-replayer"
 version = "0.1.0"
 source = { editable = "services/replayer" }
 dependencies = [
+    { name = "confluent-kafka" },
     { name = "psycopg", extra = ["binary"] },
     { name = "vane-config" },
 ]
@@ -3444,6 +3445,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "confluent-kafka", specifier = ">=2.16.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "vane-config", editable = "packages/vane-config" },
 ]

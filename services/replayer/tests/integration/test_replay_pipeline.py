@@ -10,15 +10,25 @@ from psycopg import sql
 from vane_config.domain.store import SettingsStore
 from vane_config.testing import StubSource
 from vane_replayer.adapters.csv_dump import CsvDumpReader
+from vane_replayer.adapters.openf1_cache import FileRecordingCache
 from vane_replayer.adapters.postgres_progress import PostgresProgressStore
 from vane_replayer.adapters.postgres_store import PostgresStore
 from vane_replayer.app.backfill import Backfill
+from vane_replayer.app.catalog import Catalog
+from vane_replayer.app.fetch_telemetry import fetch_telemetry
 from vane_replayer.app.live import LiveReplay
+from vane_replayer.app.recordings import load_recordings
 from vane_replayer.domain.events import Scalar
 from vane_replayer.domain.rows import Row, SessionRow
 from vane_replayer.domain.settings import ReplayerSettings
 from vane_replayer.domain.tables import Table
-from vane_replayer.testing import RecordingSleeper, ReplayInterrupted, StepClock
+from vane_replayer.testing import (
+    FakePublisher,
+    RecordingSleeper,
+    ReplayInterrupted,
+    StepClock,
+    SyntheticOpenF1,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -35,6 +45,10 @@ EXPECTED = {
     Table.PIT_STOPS: 41,
     Table.REFERENCE_DRIVER_STANDINGS: 21,
     Table.REFERENCE_TEAM_STANDINGS: 10,
+    # Filled only by OpenF1 recordings.
+    Table.STINTS: 0,
+    Table.RACE_CONTROL_MESSAGES: 0,
+    Table.WEATHER_SAMPLES: 0,
 }
 
 
@@ -221,3 +235,32 @@ def test_restart_mid_season_resumes_without_duplicating_rows(
     live(connection)
 
     assert counts(connection) == EXPECTED
+
+
+def test_a_recording_fills_the_openf1_tables_and_closes_its_stints(
+    connection: psycopg.Connection, tmp_path: Path
+) -> None:
+    cache = FileRecordingCache(tmp_path)
+    catalog = Catalog(CsvDumpReader(FIXTURE))
+    fetch_telemetry(SyntheticOpenF1(), cache, catalog, season=2024, rounds=(5,))
+    publisher = FakePublisher()
+
+    LiveReplay(
+        reader=CsvDumpReader(FIXTURE),
+        store=PostgresStore(connection),
+        progress=PostgresProgressStore(connection),
+        settings=settings(2024),
+        sleeper=RecordingSleeper(),
+        clock=StepClock(),
+        recordings=load_recordings(cache),
+        publisher=publisher,
+    ).run()
+
+    assert counts(connection) == EXPECTED | {
+        Table.STINTS: 3,
+        Table.RACE_CONTROL_MESSAGES: 5,
+        Table.WEATHER_SAMPLES: 3,
+    }
+    open_stints = connection.execute("select count(*) from f1.stints where lap_end is null")
+    assert open_stints.fetchone() == (0,)
+    assert len(publisher.sent) == 80

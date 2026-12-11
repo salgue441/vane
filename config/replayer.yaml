@@ -10,7 +10,7 @@ batch_size: 1000         # rows per bulk upsert during backfill
 telemetry:
   enabled: true          # replay whatever has been downloaded
   season: null           # season to download; null means live_season
-  rounds: [1]            # round numbers to download, about 50 MB of disk each
+  rounds: [1]            # round numbers to download: about 4 minutes and 10 MB each
 
 # Fault injection into the live replay (never the backfill). All off by default.
 # Row faults add a bad row next to a real one and leave the real one alone.

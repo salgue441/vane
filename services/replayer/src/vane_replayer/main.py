@@ -14,6 +14,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import psycopg
+from confluent_kafka import Producer
 
 from vane_config.adapters.process import heartbeat_from, polling_from
 from vane_config.adapters.signals import install_sighup
@@ -23,6 +24,7 @@ from vane_config.domain.errors import InvalidSettingsError
 from vane_config.domain.store import SettingsStore
 from vane_replayer.adapters.csv_dump import CsvDumpReader
 from vane_replayer.adapters.http_client import UrllibHttpClient
+from vane_replayer.adapters.kafka_publisher import KafkaTelemetryPublisher, producer_config
 from vane_replayer.adapters.openf1_cache import FileRecordingCache
 from vane_replayer.adapters.openf1_http import OpenF1Client
 from vane_replayer.adapters.postgres_progress import PostgresProgressStore
@@ -33,10 +35,12 @@ from vane_replayer.app.catalog import Catalog
 from vane_replayer.app.fetch import ChecksumMismatchError, fetch_dump, latest_dump_dir
 from vane_replayer.app.fetch_telemetry import fetch_telemetry
 from vane_replayer.app.live import LiveReplay
+from vane_replayer.app.recordings import Recording, load_recordings
 from vane_replayer.domain.chaos import Fault
 from vane_replayer.domain.settings import ReplayerSettings
 from vane_replayer.ports.http import HttpClient
 from vane_replayer.ports.openf1 import OpenF1Api, OpenF1Error
+from vane_replayer.ports.telemetry import TelemetryPublisher
 
 type HttpFactory = Callable[[str], HttpClient]
 type OpenF1Factory = Callable[[str], OpenF1Api]
@@ -65,6 +69,7 @@ class Environment:
     dump_dir: Path | None
     poll: bool
     beat: Callable[[], None]
+    kafka_bootstrap: str | None = None
 
 
 def environment_from(env: Mapping[str, str]) -> Environment:
@@ -73,8 +78,9 @@ def environment_from(env: Mapping[str, str]) -> Environment:
     ``VANE_DATA_DIR`` (``data``), ``VANE_CONFIG_DIR`` (``config``),
     ``VANE_PG_DSN``, ``VANE_DUMP_DIR`` (a CSV directory used instead of the
     latest fetched dump, e.g. the committed fixture), ``VANE_CONFIG_POLL``
-    (poll the settings file) and ``VANE_HEARTBEAT_FILE`` (touched while
-    working, for container healthchecks).
+    (poll the settings file), ``VANE_HEARTBEAT_FILE`` (touched while working,
+    for container healthchecks) and ``VANE_KAFKA_BOOTSTRAP`` (where telemetry
+    is published).
     """
     dump_dir = env.get("VANE_DUMP_DIR")
     return Environment(
@@ -84,6 +90,7 @@ def environment_from(env: Mapping[str, str]) -> Environment:
         dump_dir=Path(dump_dir) if dump_dir else None,
         poll=polling_from(env),
         beat=heartbeat_from(env),
+        kafka_bootstrap=env.get("VANE_KAFKA_BOOTSTRAP"),
     )
 
 
@@ -124,7 +131,24 @@ class Runtime:
     store: PostgresStore
     progress: PostgresProgressStore
     settings: SettingsStore[ReplayerSettings]
-    beat: Callable[[], None]
+    environment: Environment
+
+
+def telemetry_for(
+    environment: Environment, settings: ReplayerSettings
+) -> tuple[dict[str, Recording], TelemetryPublisher | None]:
+    """Return the recordings to replay and the publisher of their telemetry.
+
+    Without a recording, or with telemetry disabled, nothing connects to the
+    broker; without a broker there is no publisher.
+    """
+    if not settings.telemetry.enabled:
+        return {}, None
+    recordings = load_recordings(FileRecordingCache(environment.data_dir / OPENF1_CACHE))
+    if not recordings or not environment.kafka_bootstrap:
+        return recordings, None
+    producer = Producer(producer_config(environment.kafka_bootstrap))
+    return recordings, KafkaTelemetryPublisher(producer)
 
 
 @contextmanager
@@ -143,7 +167,7 @@ def _runtime(args: argparse.Namespace, environment: Environment) -> Iterator[Run
                 PostgresStore(connection),
                 PostgresProgressStore(connection),
                 settings,
-                environment.beat,
+                environment,
             )
     finally:
         restore_sighup()
@@ -152,13 +176,14 @@ def _runtime(args: argparse.Namespace, environment: Environment) -> Iterator[Run
 
 def _backfill(runtime: Runtime) -> None:
     report = Backfill(
-        runtime.reader, runtime.store, runtime.settings, SystemClock(), runtime.beat
+        runtime.reader, runtime.store, runtime.settings, SystemClock(), runtime.environment.beat
     ).run()
     rows = sum(report.rows.values())
     print(f"backfill: {rows} rows in {report.elapsed_seconds:.1f}s")
 
 
 def _live(runtime: Runtime) -> None:
+    recordings, publisher = telemetry_for(runtime.environment, runtime.settings.current())
     report = LiveReplay(
         reader=runtime.reader,
         store=runtime.store,
@@ -166,11 +191,15 @@ def _live(runtime: Runtime) -> None:
         settings=runtime.settings,
         sleeper=SystemSleeper(),
         clock=SystemClock(),
-        beat=runtime.beat,
+        beat=runtime.environment.beat,
+        recordings=recordings,
+        publisher=publisher,
     ).run()
     print(
         f"live: {report.sessions} sessions, {report.events} events in {report.elapsed_seconds:.1f}s"
     )
+    if recordings:
+        print(f"telemetry: {len(recordings)} recordings, {report.samples} messages published")
     if summary := fault_summary(report.faults):
         print(summary)
 

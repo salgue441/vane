@@ -11,7 +11,9 @@ from vane_config.domain.store import SettingsStore
 from vane_replayer.app.backfill import BulkWriter, load_reference
 from vane_replayer.app.catalog import Catalog
 from vane_replayer.app.pacer import Pacer
+from vane_replayer.app.recordings import Recording
 from vane_replayer.app.schedule import ScheduledSession, build_schedule
+from vane_replayer.app.telemetry_feed import TelemetryFeed
 from vane_replayer.domain.chaos import ChaosSettings, Fault, drift_target, ghost_rows
 from vane_replayer.domain.events import Event, Upsert
 from vane_replayer.domain.progress import Progress
@@ -20,6 +22,7 @@ from vane_replayer.domain.tables import Table
 from vane_replayer.ports.dump import DumpReader
 from vane_replayer.ports.progress import ProgressStore
 from vane_replayer.ports.store import OperationalStore
+from vane_replayer.ports.telemetry import TelemetryPublisher
 from vane_replayer.ports.time import Clock, Sleeper
 
 logger = logging.getLogger(__name__)
@@ -34,6 +37,7 @@ class LiveReport:
         events: Events it applied.
         elapsed_seconds: Wall-clock duration.
         faults: Faulty rows it injected, per fault.
+        samples: Telemetry messages it published.
 
     """
 
@@ -41,6 +45,7 @@ class LiveReport:
     events: int
     elapsed_seconds: float
     faults: Mapping[Fault, int] = field(default_factory=dict)
+    samples: int = 0
 
 
 def resume_point(
@@ -74,9 +79,19 @@ class LiveReplay:
         sleeper: Sleeper,
         clock: Clock,
         beat: Callable[[], None] = lambda: None,
+        recordings: Mapping[str, Recording] | None = None,
+        publisher: TelemetryPublisher | None = None,
     ) -> None:
-        """Wire the replay to its ports; ``beat`` signals liveness before each batch."""
+        """Wire the replay to its ports; ``beat`` signals liveness before each batch.
+
+        ``recordings`` are the downloaded sessions to replay along with the
+        season, and ``publisher`` is where their telemetry goes. Without a
+        publisher only their database rows are replayed.
+        """
         self._beat = beat
+        self._recordings = recordings or {}
+        self._publisher = publisher
+        self._samples = 0
         self._reader = reader
         self._store = store
         self._progress = progress
@@ -111,20 +126,24 @@ class LiveReplay:
         catalog = Catalog(self._reader)
         load_reference(catalog, BulkWriter(self._store, settings.batch_size, self._beat))
         scope = catalog.scope(lambda year: year == settings.live_season)
-        schedule = build_schedule(catalog, scope)
+        schedule = build_schedule(catalog, scope, self._recordings)
         first, done = resume_point(self._progress.load(), schedule)
         applied = 0
         self._faults.clear()
+        self._samples = 0
         for session in schedule[first:]:
             applied += self._play(session, done)
             done = 0
         self._drift(None)
         elapsed = self._clock.monotonic() - started
-        return LiveReport(len(schedule) - first, applied, elapsed, dict(self._faults))
+        return LiveReport(
+            len(schedule) - first, applied, elapsed, dict(self._faults), self._samples
+        )
 
     def _play(self, session: ScheduledSession, start: int) -> int:
         total = len(session.events)
         done = start
+        feed = self._feed(session, start)
         for at_ms, group in groupby(session.events[start:], key=attrgetter("at_ms")):
             batch = list(group)
             self._beat()
@@ -132,13 +151,31 @@ class LiveReplay:
             self._pacer.wait_until(at_ms, settings)
             self._drift(drift_target(settings.chaos, session.ref, done))
             done += len(batch)
+            if feed:
+                # Delivered before progress moves past it; the last batch takes the rest.
+                feed.publish_until(None if done == total else at_ms)
             with self._store.transaction():
                 self._apply(batch, settings.chaos)
                 self._progress.save(Progress(session.ref, done, complete=done == total))
         if total == 0:
             with self._store.transaction():
                 self._progress.save(Progress(session.ref, 0, complete=True))
+        if feed:
+            self._samples += feed.published
+            logger.info("session %s: published %s telemetry messages", session.ref, feed.published)
         return done - start
+
+    def _feed(self, session: ScheduledSession, start: int) -> TelemetryFeed | None:
+        """Return the session's telemetry from where the replay resumes, if any."""
+        if session.telemetry is None:
+            return None
+        if self._publisher is None:
+            logger.warning("session %s: telemetry is not published without a broker", session.ref)
+            return None
+        feed = TelemetryFeed(session.telemetry, self._publisher, self._beat)
+        if start:
+            feed.skip_until(session.events[start - 1].at_ms)
+        return feed
 
     def _drift(self, target: Table | None) -> None:
         if self._drift_known and target == self._drifted:
