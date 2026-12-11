@@ -16,6 +16,11 @@ import pytest
 import yaml
 
 from tests.compose_support import REPO, compose, isolated_env, require_docker
+from vane_replayer.adapters.csv_dump import CsvDumpReader
+from vane_replayer.adapters.openf1_cache import FileRecordingCache
+from vane_replayer.app.catalog import Catalog
+from vane_replayer.app.fetch_telemetry import fetch_telemetry
+from vane_replayer.testing import WEEKEND_FIXTURE, SyntheticOpenF1
 from vane_snapshots import resolve_current
 
 CYCLE_SECONDS = 5
@@ -45,12 +50,30 @@ def _override(path: Path, values: Mapping[str, Any]) -> None:
     path.write_text(yaml.safe_dump(settings), encoding="utf-8")
 
 
+def _write_recording(data_dir: Path) -> None:
+    """Put the synthetic OpenF1 recording of the fixture race where the replayer looks."""
+    catalog = Catalog(CsvDumpReader(WEEKEND_FIXTURE))
+    cache = FileRecordingCache(data_dir / "openf1")
+    fetch_telemetry(SyntheticOpenF1(), cache, catalog, season=2024, rounds=(5,))
+    # The replayer reads it as another user, and pytest's directories are private.
+    data_dir.chmod(0o755)
+
+
 @contextmanager
 def deployed(
-    workdir: Path, *, profiles: tuple[str, ...] = (), replayer: Mapping[str, Any] | None = None
+    workdir: Path,
+    *,
+    profiles: tuple[str, ...] = (),
+    replayer: Mapping[str, Any] | None = None,
+    telemetry: bool = False,
 ) -> Iterator[Deployment]:
-    """Build and start an isolated stack; remove it and its volumes afterwards."""
+    """Build and start an isolated stack; remove it and its volumes afterwards.
+
+    With ``telemetry`` the replayer finds a synthetic recording of the race.
+    """
     require_docker()
+    if telemetry:
+        _write_recording(workdir)
     snapshots = workdir / "snapshots"
     snapshots.mkdir()
     _write_config(workdir / "config", replayer or {})

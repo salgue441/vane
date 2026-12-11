@@ -4,6 +4,9 @@
 project, replaying the committed fixture weekend. The expected winner is read
 from the fixture's CSV files, so the test states no result of its own.
 
+A synthetic OpenF1 recording of the race goes through both telemetry routes:
+stints through the database, car samples straight to the broker.
+
 The fixture holds one round of its season, so the standings reconciliation in
 the warehouse is skipped by design; here the standings only have to be there.
 """
@@ -31,6 +34,9 @@ from tests.e2e.stack import (
 pytestmark = pytest.mark.e2e
 
 FIXTURE = REPO / "services" / "replayer" / "tests" / "fixtures" / "weekend"
+# The synthetic recording: three stints, and two cars over five laps.
+STINTS = 3
+TELEMETRY_LAPS = 10
 SERVICES = (
     "postgres",
     "redpanda",
@@ -78,7 +84,7 @@ def _fixture_winner() -> Winner:
 
 @pytest.fixture(scope="module")
 def deployment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Deployment]:
-    with deployed(tmp_path_factory.mktemp("e2e")) as stack:
+    with deployed(tmp_path_factory.mktemp("e2e"), telemetry=True) as stack:
         yield stack
 
 
@@ -91,7 +97,8 @@ def _final_snapshot(snapshots: Path, winner: Winner) -> dict[str, Any] | None:
         snapshots,
         "select count(*) from mart_race_results where not is_sprint and is_final",
     )
-    return health if final == winner.entries else None
+    [(telemetry_laps,)] = query(snapshots, "select count(*) from mart_telemetry_laps")
+    return health if final == winner.entries and telemetry_laps == TELEMETRY_LAPS else None
 
 
 def test_the_fixture_weekend_reaches_a_published_gold_snapshot(deployment: Deployment) -> None:
@@ -112,6 +119,8 @@ def test_the_fixture_weekend_reaches_a_published_gold_snapshot(deployment: Deplo
     for table in ("mart_driver_standings", "mart_team_standings"):
         [(rows,)] = query(deployment.snapshots, f"select count(*) from {table}")
         assert rows > 0, f"{table} is empty"
+    [(stints,)] = query(deployment.snapshots, "select count(*) from mart_stints")
+    assert stints == STINTS
     assert health["last_success"] is not None
     assert health["dlq_counts"] == {}
 
