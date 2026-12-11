@@ -96,7 +96,9 @@ def test_anything_else_is_a_bad_reply(reply: str) -> None:
 
 
 def test_the_model_is_told_how_duckdb_groups_and_how_to_find_an_extreme() -> None:
-    system = generation_messages(PromptContext("q", "s", "d", None, 10))[0].content
+    system = " ".join(
+        generation_messages(PromptContext("q", "s", "d", None, 10))[0].content.split()
+    )
 
     assert "every selected column that is not aggregated" in system
     assert "ORDER BY that column and LIMIT" in system
