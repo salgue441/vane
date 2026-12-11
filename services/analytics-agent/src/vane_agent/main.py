@@ -4,6 +4,7 @@ This is the only module that builds concrete adapters.
 """
 
 import argparse
+import ipaddress
 import logging
 import os
 import sys
@@ -71,6 +72,8 @@ class ProcessEnvironment:
     host: str
     port: int
     url: str
+    token: str | None
+    extra_hosts: tuple[str, ...]
     poll: bool
 
 
@@ -81,8 +84,10 @@ def environment_from(env: Mapping[str, str]) -> ProcessEnvironment:
     (``config``), ``VANE_AGENT_STATE_DIR`` (``var/agent``: checkpoints and
     trained classifiers), ``VANE_AGENT_TRAINING_DIR`` (the labelled
     examples), ``VANE_AGENT_HOST`` and ``VANE_AGENT_PORT`` (where ``serve``
-    listens), ``VANE_AGENT_URL`` (where ``ask`` connects) and
-    ``VANE_CONFIG_POLL``. ``VANE_OLLAMA_URL`` and API keys are read by the
+    listens), ``VANE_AGENT_URL`` (where ``ask`` connects),
+    ``VANE_AGENT_TOKEN`` (bearer token the API requires and ``ask`` sends),
+    ``VANE_AGENT_ALLOWED_HOSTS`` (more ``Host`` names to serve, comma
+    separated) and ``VANE_CONFIG_POLL``. ``VANE_OLLAMA_URL`` and API keys are read by the
     model providers.
     """
     port = int(env.get("VANE_AGENT_PORT") or _DEFAULT_PORT)
@@ -94,6 +99,12 @@ def environment_from(env: Mapping[str, str]) -> ProcessEnvironment:
         host=env.get("VANE_AGENT_HOST", _DEFAULT_HOST),
         port=port,
         url=env.get("VANE_AGENT_URL") or f"http://{_DEFAULT_HOST}:{port}",
+        token=env.get("VANE_AGENT_TOKEN", "").strip() or None,
+        extra_hosts=tuple(
+            name
+            for name in map(str.strip, env.get("VANE_AGENT_ALLOWED_HOSTS", "").split(","))
+            if name
+        ),
         poll=polling_from(env),
     )
 
@@ -217,7 +228,12 @@ def open_runtime(
             "embedder_model": f"{current.embedder.provider}/{current.embedder.model}",
         }
 
-    app = create_app(AgentService(checkpointer, pin), status=status)
+    app = create_app(
+        AgentService(checkpointer, pin),
+        status=status,
+        token=environment.token,
+        extra_hosts=environment.extra_hosts,
+    )
     watchers = [
         start_watching(store, environment.config_dir / name, poll=environment.poll)
         for store, name in ((settings, _SETTINGS_NAME), (glossary, _GLOSSARY_NAME))
@@ -251,12 +267,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _serve(
     environment: ProcessEnvironment,
     env: Mapping[str, str],
     registry: ProviderRegistry,
     server: Server,
 ) -> int:
+    if environment.token is None and not _is_loopback(environment.host):
+        raise ValueError(
+            f"refusing to listen on {environment.host!r} without a token: "
+            "set VANE_AGENT_TOKEN, or listen on 127.0.0.1"
+        )
     with open_runtime(environment, env, registry) as runtime:
         _warm_up(runtime)
         restore = install_sighup(_Reload(runtime.reload))
@@ -331,6 +361,7 @@ def main(
             return ask(
                 args.question,
                 url=args.url or environment.url,
+                token=environment.token,
                 option=args.option,
                 as_json=args.json,
             )

@@ -21,6 +21,7 @@ def ask(  # noqa: PLR0913 - one command's options, keyword-only
     question: str,
     *,
     url: str,
+    token: str | None = None,
     option: str | None = None,
     as_json: bool = False,
     read: Callable[[str], str] = input,
@@ -32,6 +33,7 @@ def ask(  # noqa: PLR0913 - one command's options, keyword-only
     Args:
         question: The question.
         url: Base URL of the agent.
+        token: Bearer token of the agent, if it requires one.
         option: Reading to pick if the agent asks back.
         as_json: Print the reply as JSON instead of text.
         read: Prompts for input.
@@ -43,7 +45,10 @@ def ask(  # noqa: PLR0913 - one command's options, keyword-only
         back and nobody chose.
 
     """
-    with httpx.Client(base_url=url, timeout=_TIMEOUT_SECONDS, transport=transport) as client:
+    headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+    with httpx.Client(
+        base_url=url, timeout=_TIMEOUT_SECONDS, headers=headers, transport=transport
+    ) as client:
         try:
             reply = _post(client, "/query", {"question": question})
             if reply["clarification"] is not None:
