@@ -45,3 +45,23 @@ SELECT * FROM dim_drivers WHERE id IN (SELECT driver_id FROM mart_race_results W
 SELECT printf('%.1f', points) FROM mart_race_results ORDER BY 1 LIMIT 3
 ---
 SELECT upper(code) || '-' || lower(surname) FROM dim_drivers ORDER BY 1
+---
+SELECT d.forename || ' ' || d.surname AS name, count(*) FILTER (WHERE r.position = 1) AS wins FROM mart_race_results r JOIN dim_drivers d ON d.id = r.driver_id GROUP BY ALL ORDER BY wins DESC, name
+---
+SELECT season, extract(month FROM race_date) AS m, dayname(race_date) AS dn, date_diff('day', min(race_date) OVER (PARTITION BY season), race_date) AS days_in FROM dim_races ORDER BY race_date
+---
+SELECT driver_id, round(avg(lap_time_ms) / 1000.0, 3) AS avg_s, round(stddev_samp(lap_time_ms), 1) AS sd FROM mart_lap_pace GROUP BY driver_id ORDER BY driver_id
+---
+SELECT code, lpad(CAST(row_number() OVER (ORDER BY code) AS VARCHAR), 3, '0') AS n FROM dim_drivers ORDER BY code
+---
+SELECT arg_max(code, id), max_by(surname, id), string_agg(DISTINCT nationality, ', ' ORDER BY nationality) FROM dim_drivers
+---
+SELECT race_id, list(driver_id ORDER BY position) FILTER (WHERE position <= 3) AS podium FROM mart_race_results GROUP BY race_id ORDER BY race_id
+---
+SELECT coalesce(nullif(status, ''), 'unknown') AS s, count(*) FROM mart_race_results GROUP BY 1 ORDER BY 1
+---
+SELECT strftime(date_trunc('month', race_date), '%Y-%m') AS month, quantile_cont(round, 0.5) AS mid FROM dim_races GROUP BY ALL ORDER BY month
+---
+SELECT upper(left(surname, 3)) AS short, replace(lower(nationality), ' ', '_') AS nat FROM dim_drivers ORDER BY short
+---
+SELECT driver_id, season, round, sum(points) OVER (PARTITION BY driver_id ORDER BY season, round) AS running, lag(position) OVER (PARTITION BY driver_id ORDER BY season, round) AS prev FROM mart_driver_standings ORDER BY driver_id, season, round
