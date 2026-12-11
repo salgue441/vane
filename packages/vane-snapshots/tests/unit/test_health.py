@@ -1,13 +1,14 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from vane_snapshots import Attempt, AttemptStatus, Health, Success, read_health
 
 MOMENT = datetime(2026, 12, 10, 10, 0, 0, tzinfo=UTC)
-DOCUMENT = {
+DOCUMENT: dict[str, Any] = {
     "last_attempt": {
         "run_id": "20261210T100000Z-aaaaaa",
         "status": "success",
@@ -83,6 +84,10 @@ def test_a_file_that_is_not_utf8_is_none(tmp_path: Path) -> None:
         {**DOCUMENT, "last_attempt": {**DOCUMENT["last_attempt"], "finished_at": "yesterday"}},
         {**DOCUMENT, "row_counts": {"dim": "many"}},
         {**DOCUMENT, "row_counts": []},
+        {**DOCUMENT, "row_counts": {"dim": True}},
+        {**DOCUMENT, "last_attempt": {**DOCUMENT["last_attempt"], "error": 5}},
+        {**DOCUMENT, "last_attempt": {**DOCUMENT["last_attempt"], "run_id": 7}},
+        {**DOCUMENT, "last_success": "yes"},
         {key: value for key, value in DOCUMENT.items() if key != "dlq_counts"},
     ],
 )
