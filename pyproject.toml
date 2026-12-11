@@ -156,6 +156,42 @@ source_modules = ["vane_evals.domain", "vane_evals.ports", "vane_evals.app"]
 forbidden_modules = ["vane_evals.adapters"]
 
 [[tool.importlinter.contracts]]
+name = "domain never imports ports, app or adapters of any package"
+type = "forbidden"
+source_modules = [
+    "vane_config.domain",
+    "vane_contracts.domain",
+    "vane_replayer.domain",
+    "vane_consumer.domain",
+    "vane_runner.domain",
+    "vane_models.domain",
+    "vane_agent.domain",
+    "vane_evals.domain",
+]
+forbidden_modules = [
+    "vane_config.ports",
+    "vane_config.adapters",
+    "vane_replayer.ports",
+    "vane_replayer.app",
+    "vane_replayer.adapters",
+    "vane_consumer.ports",
+    "vane_consumer.app",
+    "vane_consumer.adapters",
+    "vane_runner.ports",
+    "vane_runner.app",
+    "vane_runner.adapters",
+    "vane_models.ports",
+    "vane_models.app",
+    "vane_models.adapters",
+    "vane_agent.ports",
+    "vane_agent.app",
+    "vane_agent.adapters",
+    "vane_evals.ports",
+    "vane_evals.app",
+    "vane_evals.adapters",
+]
+
+[[tool.importlinter.contracts]]
 name = "workspace packages stay independent of each other"
 type = "independence"
 modules = ["vane_config", "vane_contracts"]
