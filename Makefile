@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
-.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs
+.PHONY: help install format lint lint-sql typecheck arch test test-unit test-ollama e2e check clean build up down logs ps nuke data dlq-replay replay-status check-data dbt-build dbt-test dbt-docs agent ask
 
 COMPOSE = docker compose --env-file .env -f infra/compose.yaml --profile core
 # Stopping and inspecting cover every profile, so nothing is left running.
-COMPOSE_ALL = $(COMPOSE) --profile observability
+COMPOSE_ALL = $(COMPOSE) --profile observability --profile agent
 
 # `make up FIXTURE=1` replays the committed fixture weekend instead of the
 # downloaded dump. The runner container runs as the host user so the snapshot
@@ -12,6 +12,8 @@ SNAPSHOT_DIR ?= var/snapshots
 DATA_DIR ?= data
 export VANE_DATA_HOST_DIR := $(abspath $(DATA_DIR))
 export VANE_SNAPSHOT_HOST_DIR := $(abspath $(SNAPSHOT_DIR))
+AGENT_STATE_DIR ?= var/agent
+export VANE_AGENT_STATE_HOST_DIR := $(abspath $(AGENT_STATE_DIR))
 export VANE_UID := $(shell id -u)
 export VANE_GID := $(shell id -g)
 ifneq ($(FIXTURE),)
@@ -71,10 +73,17 @@ build: .env ## Build the service images
 
 up: .env check-data ## Build and start the stack until healthy (FIXTURE=1: fixture data; OBSERVABILITY=1: Prometheus, Grafana)
 	mkdir -p $(SNAPSHOT_DIR)
-	$(if $(OBSERVABILITY),$(COMPOSE_ALL),$(COMPOSE)) up -d --build --wait --wait-timeout 600
+	$(COMPOSE) $(if $(OBSERVABILITY),--profile observability) up -d --build --wait --wait-timeout 600
 
 dlq-replay: .env ## Land the dead letters that pass now (ARGS="--drop-column TABLE.COLUMN")
 	$(COMPOSE) exec -T contract-consumer vane-consumer dlq-replay $(ARGS)
+
+agent: .env check-data ## Start the stack and the analytics agent (needs Ollama; FIXTURE=1: fixture data)
+	mkdir -p $(SNAPSHOT_DIR) $(AGENT_STATE_DIR)
+	$(COMPOSE) --profile agent up -d --build --wait --wait-timeout 600
+
+ask: ## Ask the running agent a question: make ask Q="Who won?"
+	@set -a; [ -f .env ] && . ./.env; set +a; uv run vane-agent ask "$$Q"
 
 replay-status: .env ## Show replay progress, row counts and the current snapshot
 	@COMPOSE="$(COMPOSE)" SNAPSHOT_DIR="$(SNAPSHOT_DIR)" infra/scripts/replay-status.sh
