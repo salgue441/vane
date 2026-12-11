@@ -382,9 +382,11 @@ services:
       VANE_OLLAMA_URL: ${VANE_AGENT_OLLAMA_URL:-http://host.docker.internal:11434}
       VANE_CONFIG_DIR: /app/config
       VANE_CONFIG_POLL: "1"
+      # The agent refuses to listen on the container network without a token.
+      VANE_AGENT_TOKEN: ${VANE_AGENT_TOKEN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    # The API has no authentication: it is published on loopback only.
+    # There are no user accounts: published on loopback only.
     ports:
       - "127.0.0.1:${VANE_AGENT_PORT:-58080}:8080"
     volumes:
