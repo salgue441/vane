@@ -27,7 +27,7 @@ GOLD_MODELS = [
 def _table_exists(database: Path, schema: str, name: str) -> bool:
     rows = query(
         database,
-        f"select count(*) from information_schema.tables "  # noqa: S608  (fixed names)
+        f"select count(*) from information_schema.tables "
         f"where table_schema = '{schema}' and table_name = '{name}'",
     )
     return bool(rows[0][0])
@@ -40,10 +40,7 @@ def test_some_tables_with_files_and_some_without(tmp_path: Path) -> None:
         shutil.rmtree(bronze / table)
     run = run_dbt(["build"], bronze_root=bronze, workdir=tmp_path / "run")
     assert run.success, run.failures()
-    counts = {
-        t: query(run.database, f"select count(*) from silver.stg_{t}")[0][0]  # noqa: S608
-        for t in TABLES
-    }
+    counts = {t: query(run.database, f"select count(*) from silver.stg_{t}")[0][0] for t in TABLES}
     assert counts["laps"] == counts["pit_stops"] == counts["reference_team_standings"] == 0
     assert counts["session_entries"] > 0
     lap_pace = query(run.database, "select count(*) from gold.mart_lap_pace")
@@ -63,5 +60,5 @@ def test_no_table_has_files(tmp_path: Path, *, bronze_exists: bool) -> None:
         assert _table_exists(run.database, "silver", f"stg_{table}")
     for model in GOLD_MODELS:
         assert _table_exists(run.database, "gold", model)
-        rows = query(run.database, f"select count(*) from gold.{model}")  # noqa: S608
+        rows = query(run.database, f"select count(*) from gold.{model}")
         assert rows[0][0] == 0

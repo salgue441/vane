@@ -21,7 +21,7 @@ TABLES = [
 
 @pytest.mark.parametrize("table", TABLES)
 def test_every_silver_model_is_built_in_schema_silver(fixture_build: DbtRun, table: str) -> None:
-    rows = query(fixture_build.database, f"select count(*) from silver.stg_{table}")  # noqa: S608  (table from a fixed list)
+    rows = query(fixture_build.database, f"select count(*) from silver.stg_{table}")
     assert rows[0][0] > 0
 
 
