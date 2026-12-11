@@ -23,9 +23,7 @@ _URL = "https://api.example.com/v1/messages"
 
 
 def _response(status: int, headers: dict[str, str] | None = None) -> httpx2.Response:
-    return httpx2.Response(
-        status, headers=headers, json={}, request=httpx2.Request("POST", _URL)
-    )
+    return httpx2.Response(status, headers=headers, json={}, request=httpx2.Request("POST", _URL))
 
 
 def _request(**kwargs: object) -> ChatRequest:
@@ -82,9 +80,7 @@ def test_max_tokens_defaults_and_sampling_parameters() -> None:
 def test_json_schema_uses_structured_outputs() -> None:
     client = FakeAnthropicClient()
     result = AnthropicChatModel("test-model", client=client).complete(_request(json_schema=SCHEMA))
-    assert client.calls[0]["output_config"] == {
-        "format": {"type": "json_schema", "schema": SCHEMA}
-    }
+    assert client.calls[0]["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}
     assert result.text == '{"answer": "ok"}'
 
 

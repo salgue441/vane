@@ -11,9 +11,7 @@ from vane_models.domain.chat import (
 
 
 def test_roles_are_strings() -> None:
-    assert Role.SYSTEM == "system"
-    assert Role.USER == "user"
-    assert Role.ASSISTANT == "assistant"
+    assert [r.value for r in Role] == ["system", "user", "assistant"]
 
 
 def test_request_defaults_and_tuple_messages() -> None:

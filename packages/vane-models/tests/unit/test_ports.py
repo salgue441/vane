@@ -4,11 +4,11 @@ from vane_models.domain.anomaly import AnomalyScore
 from vane_models.domain.chat import ChatRequest, ChatResult
 from vane_models.domain.classification import Classification
 from vane_models.domain.embedding import Embedding
+from vane_models.domain.usage import UsageEvent
 from vane_models.ports.anomaly import AnomalyDetector
 from vane_models.ports.chat import ChatModel
 from vane_models.ports.classifier import TextClassifier
 from vane_models.ports.embedder import Embedder
-from vane_models.domain.usage import UsageEvent
 from vane_models.ports.usage import UsageRecorder
 
 
@@ -23,7 +23,7 @@ class _Embedder:
         return 1
 
     def embed(self, texts: Sequence[str]) -> list[Embedding]:
-        return []
+        return [() for _ in texts]
 
 
 class _Classifier:
@@ -37,12 +37,12 @@ class _Classifier:
 
 class _Detector:
     def score(self, values: Sequence[Sequence[float]]) -> list[AnomalyScore]:
-        return []
+        return [AnomalyScore(i, 0.0, False) for i, _ in enumerate(values)]
 
 
 class _Recorder:
     def record(self, event: UsageEvent) -> None:
-        return None
+        self.last = event
 
 
 def test_structural_conformance() -> None:

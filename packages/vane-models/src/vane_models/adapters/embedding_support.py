@@ -54,8 +54,7 @@ class BatchedEmbedder:
     def dimension(self) -> int:
         """Vector length; probes the provider once if it is not configured."""
         if self._dimension is None:
-            self.embed(["dimension probe"])
-        assert self._dimension is not None  # set by embed  # noqa: S101
+            return len(self.embed(["dimension probe"])[0])
         return self._dimension
 
     def embed(self, texts: Sequence[str]) -> list[Embedding]:
@@ -78,5 +77,3 @@ class BatchedEmbedder:
                     f"embedding dimension {len(vector)} differs from {self._dimension}"
                 )
         return vectors
-
-

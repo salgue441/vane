@@ -2,7 +2,6 @@ import pytest
 
 from vane_models.domain.anomaly import AnomalyScore
 from vane_models.domain.classification import Classification
-from vane_models.domain.embedding import Embedding
 
 
 def test_classification_holds_scores() -> None:
@@ -23,5 +22,6 @@ def test_anomaly_score_fields() -> None:
 
 
 def test_embedding_is_a_tuple_of_floats() -> None:
-    vector: Embedding = (0.1, 0.2)
+    vector: tuple[float, ...] = (0.1, 0.2)
+    assert isinstance(vector, tuple)
     assert len(vector) == 2

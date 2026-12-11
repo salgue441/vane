@@ -25,8 +25,13 @@ class _Server:
 def _reply(content: str | None = "hello", finish: str = "stop") -> dict[str, object]:
     return {
         "model": "served-m",
-        "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
-                     "finish_reason": finish}],
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": content},
+                "finish_reason": finish,
+            }
+        ],
         "usage": {"prompt_tokens": 9, "completion_tokens": 4, "total_tokens": 13},
     }
 

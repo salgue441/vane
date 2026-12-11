@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import httpx
 import pytest
 
@@ -16,7 +18,7 @@ def _http(handler: httpx.MockTransport | None = None, **kwargs: object) -> JsonH
     return JsonHttp("http://host:1/base", timeout_seconds=5, transport=transport, **kwargs)  # type: ignore[arg-type]
 
 
-def _with(handler):  # type: ignore[no-untyped-def]
+def _with(handler: Callable[[httpx.Request], httpx.Response]) -> JsonHttp:
     return _http(httpx.MockTransport(handler))
 
 
@@ -120,7 +122,9 @@ def test_oversized_response_is_rejected() -> None:
         "http://h",
         timeout_seconds=1,
         max_response_bytes=100,
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=b"{" + b" " * 500 + b"}")),
+        transport=httpx.MockTransport(
+            lambda _: httpx.Response(200, content=b"{" + b" " * 500 + b"}")
+        ),
     )
     with pytest.raises(ModelOutputError, match="exceeds"):
         http.post("/x", {})

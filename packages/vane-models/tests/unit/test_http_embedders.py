@@ -103,7 +103,14 @@ def test_inconsistent_dimension_is_an_output_error(shape: str) -> None:
         embedder.embed(["a"])
 
 
-@pytest.mark.parametrize("bad", [{"embeddings": "x", "data": "x"}, {"embeddings": [["a"]], "data": [{"index": 0, "embedding": ["a"]}]}, {}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"embeddings": "x", "data": "x"},
+        {"embeddings": [["a"]], "data": [{"index": 0, "embedding": ["a"]}]},
+        {},
+    ],
+)
 def test_malformed_reply_is_an_output_error(shape: str, bad: dict[str, object]) -> None:
     with pytest.raises(ModelOutputError):
         _make(shape, lambda _: httpx.Response(200, json=bad)).embed(["a"])

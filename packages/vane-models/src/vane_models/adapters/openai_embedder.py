@@ -1,6 +1,10 @@
 """Embedder for servers exposing the ``/embeddings`` wire format."""
 
-from vane_models.adapters.embedding_support import DEFAULT_BATCH_SIZE, BatchedEmbedder, to_embeddings
+from vane_models.adapters.embedding_support import (
+    DEFAULT_BATCH_SIZE,
+    BatchedEmbedder,
+    to_embeddings,
+)
 from vane_models.adapters.http import JsonHttp
 from vane_models.domain.embedding import Embedding
 from vane_models.domain.errors import ModelOutputError
