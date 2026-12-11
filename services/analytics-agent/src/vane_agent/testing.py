@@ -236,17 +236,17 @@ def _create(connection: duckdb.DuckDBPyConnection, model: _Model) -> None:
 
 
 def stuck_worker(connection: object, job: object) -> None:  # noqa: ARG001 - a worker's signature
-    """A query worker that never answers, for testing the wall-clock kill."""
+    """Never answer: a query worker for testing the wall-clock kill."""
     time.sleep(3600)
 
 
 def crashing_worker(connection: object, job: object) -> None:  # noqa: ARG001 - a worker's signature
-    """A query worker killed by a signal, as the kernel kills one out of memory."""
+    """Die by a signal, as the kernel kills a query worker out of memory."""
     os.kill(os.getpid(), signal.SIGKILL)
 
 
 def silent_worker(connection: object, job: object) -> None:
-    """A query worker that exits without sending a reply."""
+    """Exit without sending a reply: a query worker that fails silently."""
 
 
 def read_sql_corpus(path: Path) -> list[str]:

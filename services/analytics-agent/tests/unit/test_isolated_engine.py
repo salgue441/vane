@@ -101,7 +101,7 @@ def test_engine_errors_keep_their_kind(
 
 
 def test_a_slow_query_is_a_timeout(engine: IsolatedQueryEngine, snapshot: SnapshotRef) -> None:
-    sql = "SELECT count(*) FROM range(100000000) a(i), range(100000000) b(j) WHERE i + j = -1"
+    sql = "SELECT sum(sqrt(i)) FROM range(100000000000) t(i)"
 
     with pytest.raises(ExecutionError) as caught:
         run(engine, sql, snapshot, timeout=0.5)

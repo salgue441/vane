@@ -5,6 +5,7 @@ import resource
 import pytest
 
 from vane_agent.adapters import query_worker
+from vane_agent.adapters.duckdb_sandbox import DuckDbSandbox
 from vane_agent.adapters.query_worker import (
     QueryJob,
     cap_address_space,
@@ -70,7 +71,7 @@ def test_failures_are_classified(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise raised
 
-    monkeypatch.setattr(query_worker.DuckDbSandbox, "run", fail)
+    monkeypatch.setattr(DuckDbSandbox, "run", fail)
 
     error = failure(execute_job(job(snapshot)))
 
@@ -143,3 +144,19 @@ def test_a_worker_that_cannot_cap_itself_runs_nothing(
     worker_main(pipe, job(snapshot))  # type: ignore[arg-type]  # only these two methods are used
 
     assert failure(pipe.sent[0]).kind is ExecutionErrorKind.OTHER
+
+
+def test_a_reply_is_sent_even_when_nothing_more_can_be_allocated(
+    snapshot: SnapshotRef, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def exhaust(_job: QueryJob) -> bytes:
+        raise MemoryError
+
+    monkeypatch.setattr(query_worker, "cap_address_space", lambda _size: None)
+    monkeypatch.setattr(query_worker, "_volunteer_for_the_oom_killer", lambda: None)
+    monkeypatch.setattr(query_worker, "execute_job", exhaust)
+    pipe = Pipe()
+
+    worker_main(pipe, job(snapshot))  # type: ignore[arg-type]  # only these two methods are used
+
+    assert failure(pipe.sent[0]).kind is ExecutionErrorKind.MEMORY
