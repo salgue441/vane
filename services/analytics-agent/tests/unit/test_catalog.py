@@ -97,6 +97,24 @@ def test_grain_and_joins_default_to_empty_and_may_come_from_the_config() -> None
     assert (configured.grain, configured.joins) == ("per x", ("t.a = u.b",))
 
 
+def test_join_keys_as_the_warehouse_writes_them_become_joins() -> None:
+    keys = {"race_id": "dim_races.race_id", "driver_id": "dim_drivers.driver_id"}
+
+    table = Catalog.from_manifest(manifest(model("t", meta={"join_keys": keys}))).table("t")
+
+    assert table.joins == (
+        "t.race_id = dim_races.race_id",
+        "t.driver_id = dim_drivers.driver_id",
+    )
+
+
+@pytest.mark.parametrize("keys", [{}, [], "race_id", None])
+def test_unusable_join_keys_are_ignored(keys: object) -> None:
+    table = Catalog.from_manifest(manifest(model("t", meta={"join_keys": keys}))).table("t")
+
+    assert table.joins == ()
+
+
 def test_joins_may_be_written_as_mappings() -> None:
     node = model("t", meta={"joins": [{"to": "u", "on": "t.a = u.b"}, "t.c = v.d"]})
 
