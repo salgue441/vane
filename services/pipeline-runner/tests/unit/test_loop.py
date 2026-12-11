@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
 import pytest
-from vane_runner.app.loop import RunLoop
 
+from vane_runner.app.loop import RunLoop
 from vane_runner.domain.build import BuildResult
 from vane_runner.domain.cycle import CyclePorts
 from vane_runner.domain.settings import RunnerSettings
@@ -67,7 +67,12 @@ def rig(
 def test_cycles_start_one_interval_apart() -> None:
     r = rig(interval=60, cycle_seconds=10, stop_after_waits=3)
     starts: list[float] = []
-    r.transformer.on_build = lambda: (starts.append(r.clock.monotonic()), r.clock.advance(10))
+
+    def build() -> None:
+        starts.append(r.clock.monotonic())
+        r.clock.advance(10)
+
+    r.transformer.on_build = build
 
     r.loop.run()
 
