@@ -156,3 +156,20 @@ def test_realistic_formatting_fits_the_budget(sql: str, catalog: Catalog) -> Non
 
 def test_the_budget_is_the_documented_width() -> None:
     assert MAX_ROW_WIDTH == 10_000
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT format('x', s), repeat('x', 100000) FROM (SELECT string_agg(code, ',') AS s"
+        " FROM dim_drivers)",
+        "SELECT repeat('', id), repeat('x', 100000) FROM dim_drivers",
+        "SELECT replace('', 'a', s), repeat('x', 100000) FROM (SELECT string_agg(code, ',') AS s"
+        " FROM dim_drivers)",
+    ],
+)
+def test_an_empty_times_an_unbounded_width_does_not_hide_the_rest(
+    sql: str, catalog: Catalog
+) -> None:
+    """Zero times infinity is ``nan`` in floating point, and ``nan > limit`` is false."""
+    assert run(sql, catalog) == FORBIDDEN
