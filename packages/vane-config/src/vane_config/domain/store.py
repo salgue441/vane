@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from vane_config.domain.errors import InvalidSettingsError, SourceError
 from vane_config.domain.outcome import Applied, Rejected, ReloadOutcome, Unchanged
 from vane_config.domain.settings import Settings
-from vane_config.ports.source import SettingsSource
+from vane_config.domain.source import SettingsSource
 
 logger = logging.getLogger(__name__)
 

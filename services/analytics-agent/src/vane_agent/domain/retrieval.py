@@ -10,16 +10,24 @@ import math
 import threading
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from vane_agent.domain.bm25 import Bm25Index, tokenize
 from vane_agent.domain.catalog import Catalog, TableInfo
 from vane_models.domain.embedding import Embedding
-from vane_models.ports.embedder import Embedder
 
 RRF_K = 60
 """Reciprocal rank fusion constant: a hit at rank ``r`` adds ``1 / (RRF_K + r)``."""
 
 _NAME_WEIGHT = 3
+
+
+class TextEmbedder(Protocol):
+    """What retrieval needs of an embedder; ``vane_models`` embedders fit."""
+
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        """Embed ``texts``, preserving order."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +53,7 @@ class SchemaIndex:
         names: Sequence[str],
         lexical: Bm25Index,
         vectors: Sequence[Embedding],
-        embedder: Embedder,
+        embedder: TextEmbedder,
     ) -> None:
         """Create an index; use :meth:`build` instead of calling this directly."""
         self._names = list(names)
@@ -54,7 +62,7 @@ class SchemaIndex:
         self._embedder = embedder
 
     @classmethod
-    def build(cls, catalog: Catalog, embedder: Embedder) -> "SchemaIndex":
+    def build(cls, catalog: Catalog, embedder: TextEmbedder) -> "SchemaIndex":
         """Index every table of ``catalog``.
 
         Args:
@@ -122,7 +130,7 @@ class SchemaIndexCache:
         self,
         run_id: str,
         catalog: Callable[[], Catalog],
-        embedder: Embedder,
+        embedder: TextEmbedder,
         *,
         embedder_key: Hashable = None,
     ) -> SchemaIndex:

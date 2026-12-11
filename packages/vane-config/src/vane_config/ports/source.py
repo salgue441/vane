@@ -1,17 +1,9 @@
-"""Port for reading raw settings content."""
+"""Port for reading raw settings content.
 
-from collections.abc import Mapping
-from typing import Protocol
+The protocol is declared in the domain, which uses it and imports nothing from
+this layer; adapters find it here with the other ports.
+"""
 
+from vane_config.domain.source import SettingsSource
 
-class SettingsSource(Protocol):
-    """Somewhere raw settings can be read from."""
-
-    def read(self) -> Mapping[str, object]:
-        """Return the raw settings content.
-
-        Raises:
-            SourceError: the source cannot be read or is not a mapping.
-
-        """
-        ...
+__all__ = ["SettingsSource"]

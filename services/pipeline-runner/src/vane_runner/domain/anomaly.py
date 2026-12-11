@@ -8,14 +8,24 @@ import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 
-from vane_models.ports.anomaly import AnomalyDetector
+from vane_models.domain.anomaly import AnomalyScore
 from vane_runner.domain.settings import AnomalySettings
 
 MIN_SESSION_LAPS = 20
 """Fewer laps than this say too little about what is normal in a session."""
 
-type DetectorFactory = Callable[[], AnomalyDetector]
+
+class Detector(Protocol):
+    """What scoring needs of an anomaly detector; ``vane_models`` detectors fit."""
+
+    def score(self, values: Sequence[Sequence[float]]) -> list[AnomalyScore]:
+        """Score each row; larger is more unusual."""
+        ...
+
+
+type DetectorFactory = Callable[[], Detector]
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +119,7 @@ def score_dlq_rate(
     times: Sequence[datetime],
     now: datetime,
     settings: AnomalySettings,
-    detector: AnomalyDetector,
+    detector: Detector,
 ) -> DlqRate:
     """Count dead letters per interval up to ``now`` and score the series."""
     width = settings.dlq_bucket_seconds
@@ -151,9 +161,7 @@ def score_laps(
     return LapAnomalies(threshold, tuple(scored))
 
 
-def _score_session(
-    session: SessionLaps, threshold: float, detector: AnomalyDetector
-) -> SessionAnomalies:
+def _score_session(session: SessionLaps, threshold: float, detector: Detector) -> SessionAnomalies:
     scores = sorted(result.score for result in detector.score(session.features))
     anomalous = sum(1 for score in scores if score > threshold)
     return SessionAnomalies(
