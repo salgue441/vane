@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "vane",
+    "vane-agent",
     "vane-config",
     "vane-consumer",
     "vane-contracts",
@@ -2915,6 +2916,27 @@ dev = [
     { name = "sqlfluff-templater-dbt", specifier = ">=4.6.0" },
     { name = "types-jsonschema", specifier = ">=4.23.0" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
+]
+
+[[package]]
+name = "vane-agent"
+version = "0.1.0"
+source = { editable = "services/analytics-agent" }
+dependencies = [
+    { name = "duckdb" },
+    { name = "sqlglot" },
+    { name = "vane-config" },
+    { name = "vane-models" },
+    { name = "vane-snapshots" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "sqlglot", specifier = ">=30.40.0" },
+    { name = "vane-config", editable = "packages/vane-config" },
+    { name = "vane-models", editable = "packages/vane-models" },
+    { name = "vane-snapshots", editable = "packages/vane-snapshots" },
 ]
 
 [[package]]
