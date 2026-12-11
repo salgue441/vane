@@ -1,0 +1,178 @@
+version: 2
+
+models:
+  - name: mart_qualifying
+    description: >
+      Qualifying for the Grand Prix: one row per driver per round, for the
+      qualifying that sets the race grid. Pole is the fastest in the
+      qualifying classification (is_pole); that is not the same as starting
+      first, because of grid penalties, so race_grid_position is given
+      separately. Times are in milliseconds, computed as the best timed lap
+      the driver set; laps deleted by the stewards (track limits) are
+      ignored. The qualifying format changed over the years and
+      qualifying_format says which one a row follows. "knockout" (2006
+      onwards): three segments, q1_best_ms, q2_best_ms and q3_best_ms, with
+      the classification taken from the deepest segment the driver reached
+      (positions 1 to 10 from Q3, the next from Q2, the rest from Q1).
+      "single_session" (1995 to 2005, except the early 2005 rounds): one
+      session; there are no segments and classification_position is the
+      position recorded for it. "aggregate" (the first six rounds of 2005):
+      two sessions whose times are added; classification_position is the rank
+      of the sum of the two best times and is null for a driver with a time
+      in only one session. best_time_ms is the fastest time over all
+      qualifying segments. Not available: the source has no qualifying
+      results before 1995, so earlier rounds have no rows; a driver with no
+      recorded lap has a classification but a null best_time_ms. Sprint qualifying is in
+      mart_sprint_qualifying.
+    meta:
+      grain: one row per driver per round (the grid-setting qualifying)
+      primary_key: [race_id, driver_id]
+      join_keys:
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [race_id, driver_id]
+    columns:
+      - name: race_id
+        description: Round the qualifying belongs to. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: season_year
+        description: Championship season, a calendar year such as 2024.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix.
+      - name: race_date
+        description: Date of the Grand Prix race.
+      - name: driver_id
+        description: Driver. Join to dim_drivers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: Full name of the driver.
+      - name: driver_code
+        description: Three-letter code of the driver, such as VER. Null for old drivers.
+      - name: team_id
+        description: Team the driver represented in qualifying. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team the driver represented in qualifying.
+      - name: qualifying_format
+        description: >
+          Format the row follows: knockout (Q1, Q2 and Q3 segments, 2006
+          onwards), single_session (one qualifying session) or aggregate (two
+          sessions added, early 2005).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [knockout, single_session, aggregate]
+      - name: q1_best_ms
+        description: Best lap time in the first segment (Q1) in milliseconds. Null when the driver set no time, and always null outside the knockout format.
+      - name: q2_best_ms
+        description: Best lap time in the second segment (Q2) in milliseconds. Null when the driver was eliminated in Q1 or set no time, and always null outside the knockout format.
+      - name: q3_best_ms
+        description: Best lap time in the third segment (Q3) in milliseconds. Null when the driver did not reach Q3 or set no time, and always null outside the knockout format.
+      - name: best_time_ms
+        description: Fastest qualifying lap time of the driver over all segments or sessions, in milliseconds. Null when no valid time was recorded.
+      - name: classification_position
+        description: >
+          Position in the qualifying classification, where 1 is pole. See the
+          model description for how it is derived per qualifying_format. Null
+          when it cannot be derived.
+      - name: is_pole
+        description: True for the driver with classification_position 1, that is, fastest in the qualifying classification. Not the same as starting first on the grid.
+        data_tests: [not_null]
+      - name: race_grid_position
+        description: Starting grid slot the driver had in the Grand Prix race, where 0 is a pit-lane start. Null when the driver did not enter the race or the grid is not recorded.
+
+  - name: mart_sprint_qualifying
+    description: >
+      Sprint qualifying (called sprint shootout in 2023): one row per driver
+      per round that has a sprint, for the knockout session that sets the
+      sprint grid. Same structure as the knockout format of mart_qualifying:
+      three segments sq1_best_ms, sq2_best_ms and sq3_best_ms, best lap times in
+      milliseconds with laps deleted by the stewards ignored, and
+      classification_position taken from the deepest segment the driver
+      reached. is_sprint_pole is true for classification_position 1; it is not
+      the same as starting the sprint first because of grid penalties.
+    meta:
+      grain: one row per driver per sprint weekend (the sprint-grid-setting qualifying)
+      primary_key: [race_id, driver_id]
+      join_keys:
+        race_id: dim_races.race_id
+        driver_id: dim_drivers.driver_id
+        team_id: dim_teams.team_id
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [race_id, driver_id]
+    columns:
+      - name: race_id
+        description: Round the sprint qualifying belongs to. Join to dim_races.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_races')
+                field: race_id
+      - name: season_year
+        description: Championship season.
+        data_tests: [not_null]
+      - name: round_number
+        description: Position of the race in the season calendar, starting at 1.
+        data_tests: [not_null]
+      - name: race_name
+        description: Name of the Grand Prix.
+      - name: driver_id
+        description: Driver. Join to dim_drivers.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_drivers')
+                field: driver_id
+      - name: driver_name
+        description: Full name of the driver.
+      - name: team_id
+        description: Team the driver represented. Join to dim_teams.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_teams')
+                field: team_id
+      - name: team_name
+        description: Name of the team the driver represented.
+      - name: sq1_best_ms
+        description: Best lap time in the first sprint qualifying segment in milliseconds. Null when no time was set.
+      - name: sq2_best_ms
+        description: Best lap time in the second segment in milliseconds. Null when the driver was eliminated in the first segment or set no time.
+      - name: sq3_best_ms
+        description: Best lap time in the third segment in milliseconds. Null when the driver did not reach it or set no time.
+      - name: best_time_ms
+        description: Fastest sprint qualifying lap time over all segments in milliseconds. Null when no valid time was recorded.
+      - name: classification_position
+        description: Position in the sprint qualifying classification, where 1 is sprint pole, taken from the deepest segment the driver reached. Null when not recorded.
+      - name: is_sprint_pole
+        description: True for classification_position 1.
+        data_tests: [not_null]
