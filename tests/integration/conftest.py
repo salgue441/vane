@@ -9,6 +9,7 @@ tests that drive those streams themselves.
 
 import ipaddress
 import json
+import os
 import secrets
 import shutil
 import socket
@@ -114,6 +115,9 @@ def _free_subnet() -> str:
 def _compose(
     project: str, env_file: Path, *args: str, timeout: int
 ) -> subprocess.CompletedProcess[str]:
+    # Compose gives the process environment precedence over --env-file, and some
+    # libraries load a local .env into it, so the file's values are passed
+    # explicitly to win over anything inherited.
     cmd = [
         "docker",
         "compose",
@@ -127,7 +131,10 @@ def _compose(
         "core",
         *args,
     ]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+    env = {**os.environ, **_read_env_file(env_file)}
+    return subprocess.run(
+        cmd, capture_output=True, text=True, timeout=timeout, check=False, env=env
+    )
 
 
 def _test_env() -> dict[str, str]:
