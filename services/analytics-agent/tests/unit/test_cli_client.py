@@ -137,9 +137,7 @@ def test_the_raw_reply_can_be_printed() -> None:
         (httpx.ReadTimeout("slow"), "cannot reach the agent"),
     ],
 )
-def test_failures_are_explained(
-    reply: httpx.Response | Exception, fragment: str
-) -> None:
+def test_failures_are_explained(reply: httpx.Response | Exception, fragment: str) -> None:
     terminal = Terminal()
 
     assert run(Server(reply), terminal) == 1
