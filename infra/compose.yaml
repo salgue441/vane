@@ -7,7 +7,8 @@ name: vane
 # Memory budget (mem_limit, MB): infrastructure 3200 (postgres 768, redpanda 1024,
 # object-store 512, bucket-init 128, debezium-server 768) plus the applications
 # replayer 256, contract-consumer 512, pipeline-runner 1536: 5504 in total,
-# and observability (prometheus 256, grafana 256): 6016, under the 8 GB ceiling.
+# and observability (prometheus 256, grafana 256): 6016. The optional agent
+# (profile agent) adds 1536: 7552, under the 8 GB ceiling.
 
 # Liveness of the Python services: each touches its heartbeat file in every
 # loop iteration; the check fails when the file is missing or older than
@@ -357,6 +358,51 @@ services:
       interval: 3s
       timeout: 3s
       retries: 40
+
+  analytics-agent:
+    <<: *app
+    profiles: [agent]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile
+      target: analytics-agent
+      args:
+        SERVICE: vane-agent
+    image: vane/analytics-agent:${VANE_IMAGE_TAG:-dev}
+    mem_limit: 1536m
+    # The host user, like the runner, so the snapshots it wrote are readable.
+    user: "${VANE_UID:-10001}:${VANE_GID:-10001}"
+    # Ollama runs on the Docker host; it has to listen on more than loopback
+    # (OLLAMA_HOST=0.0.0.0) for the container to reach it.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      VANE_SNAPSHOT_DIR: /var/vane/snapshots
+      VANE_AGENT_STATE_DIR: /var/vane/agent
+      VANE_OLLAMA_URL: ${VANE_AGENT_OLLAMA_URL:-http://host.docker.internal:11434}
+      VANE_CONFIG_DIR: /app/config
+      VANE_CONFIG_POLL: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    # The API has no authentication: it is published on loopback only.
+    ports:
+      - "127.0.0.1:${VANE_AGENT_PORT:-58080}:8080"
+    volumes:
+      - ${VANE_CONFIG_HOST_DIR:-../config}:/app/config:ro
+      - ${VANE_SNAPSHOT_HOST_DIR:-../var/snapshots}:/var/vane/snapshots:ro
+      - ${VANE_AGENT_STATE_HOST_DIR:-../var/agent}:/var/vane/agent
+    tmpfs:
+      - /tmp:size=64m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
 
 volumes:
   prometheus-data:
