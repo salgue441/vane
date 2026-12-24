@@ -9,7 +9,7 @@ dependencies = [
     "duckdb>=2.0.1",
     "langgraph>=1.3.2",
     "pydantic>=2.14.4",
-    "pyyaml>=6.0.4",
+    "pyyaml>=6.0.5",
     "vane-agent",
     "vane-config",
     "vane-consumer",
